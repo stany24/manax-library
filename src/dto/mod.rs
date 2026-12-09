@@ -10,6 +10,7 @@ pub mod rank;
 pub mod read;
 pub mod save_point;
 pub mod serie;
+pub mod setting;
 pub mod tag;
 pub mod user;
 pub mod volume;

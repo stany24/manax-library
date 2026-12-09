@@ -13,6 +13,7 @@ use crate::ErrorCode;
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::permission::Permission;
 use crate::dto::serie::SerieDto;
+use crate::dto::setting::SettingsDataDto;
 use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -147,6 +148,18 @@ impl ManaxApi {
     pub async fn chapter_page(&self, chapter_id: i64, number: u32) -> Result<Vec<u8>, ApiError> {
         self.get_bytes(&format!("api/chapters/{chapter_id}/pages/{number}"))
             .await
+    }
+
+    pub async fn server_settings(&self) -> Result<SettingsDataDto, ApiError> {
+        self.get_json("api/settings").await
+    }
+
+    /// Refused with `InvalidSettings` when they break a rule of `SettingsDataDto::validate`.
+    pub async fn set_server_settings(&self, settings: &SettingsDataDto) -> Result<(), ApiError> {
+        let url = self.url("api/settings")?;
+        self.send(|http| http.put(url.clone()).json(settings).timeout(CALL_TIMEOUT))
+            .await?;
+        Ok(())
     }
 
     async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
