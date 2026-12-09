@@ -110,3 +110,21 @@ impl Permission {
         Self::ALL.iter().copied().find(|permission| *permission as i32 == code)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Permission;
+
+    #[test]
+    fn a_permission_list_is_read_from_numbers() {
+        let permissions: Vec<Permission> = serde_json::from_str("[1, 31, 172]").unwrap();
+        assert_eq!(
+            permissions,
+            [
+                Permission::ReadPermissions,
+                Permission::ReadUsers,
+                Permission::WriteMyCategories
+            ]
+        );
+    }
+}
