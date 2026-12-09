@@ -11,6 +11,7 @@ pub use error::ApiError;
 
 use crate::ErrorCode;
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
+use crate::dto::permission::Permission;
 use crate::dto::serie::SerieDto;
 use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto};
 
@@ -97,6 +98,11 @@ impl ManaxApi {
             refresh: result.refresh_token,
         }));
         Ok(result.user)
+    }
+
+    /// The permissions of the signed-in user.
+    pub async fn my_permissions(&self) -> Result<Vec<Permission>, ApiError> {
+        self.get_json("api/me/permissions").await
     }
 
     pub async fn serie_ids(&self) -> Result<Vec<i64>, ApiError> {
