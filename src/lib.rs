@@ -1,5 +1,6 @@
 pub mod dto;
 pub mod error_code;
+pub mod notification;
 
 #[cfg(feature = "client")]
 pub mod api;
