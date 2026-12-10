@@ -1,4 +1,5 @@
 mod error;
+mod notifications;
 
 use std::sync::RwLock;
 use std::time::Duration;
@@ -14,6 +15,7 @@ pub use error::ApiError;
 use crate::ErrorCode;
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::permission::Permission;
+use crate::dto::read::ReadDto;
 use crate::dto::serie::SerieDto;
 use crate::dto::setting::SettingsDataDto;
 use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto};
@@ -182,6 +184,11 @@ impl ManaxApi {
     /// The ids of the chapters of a serie, by number.
     pub async fn serie_chapter_ids(&self, serie_id: i64) -> Result<Vec<i64>, ApiError> {
         self.get_json(&format!("api/series/{serie_id}/chapters")).await
+    }
+
+    /// The reads of the signed-in user in a serie, one per chapter started.
+    pub async fn serie_reads(&self, serie_id: i64) -> Result<Vec<ReadDto>, ApiError> {
+        self.get_json(&format!("api/series/{serie_id}/reads")).await
     }
 
     pub async fn chapters(&self, ids: &[i64]) -> Result<Vec<ChapterDto>, ApiError> {
