@@ -33,6 +33,9 @@ use crate::dto::tag::TagDto;
 use crate::dto::user::UserDto;
 use crate::dto::volume::VolumeDto;
 
+/// The path of the push channel, the C# hub's.
+pub const PATH: &str = "/notificationHub";
+
 /// The kind of a [`Notification`], named as in `ManaxLibrary/Notifications/NotificationType.cs`. The numbers are the
 /// C# ones; on the wire the name is sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
