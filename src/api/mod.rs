@@ -22,7 +22,7 @@ use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
-use crate::dto::read::ReadDto;
+use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::setting::SettingsDataDto;
@@ -523,6 +523,26 @@ impl ManaxApi {
         self.get_json(&format!("api/series/{serie_id}/reads")).await
     }
 
+    /// Records how far the signed-in user read a chapter. A finished chapter stays as it is.
+    pub async fn mark_as_read(&self, read: &ReadCreateDto) -> Result<(), ApiError> {
+        self.post_unit("api/me/reads", Some(read)).await
+    }
+
+    /// Finishes every chapter of the serie numbered before this one, leaving finished ones alone.
+    pub async fn mark_previous_as_read(&self, chapter_id: i64) -> Result<(), ApiError> {
+        self.post_unit(&format!("api/me/reads/before/{chapter_id}"), None::<&()>)
+            .await
+    }
+
+    pub async fn mark_as_unread(&self, chapter_id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/me/reads/{chapter_id}")).await
+    }
+
+    /// The series the signed-in user is reading, last read first; the server takes `count` from 1 to 100.
+    pub async fn continue_reading(&self, count: u32) -> Result<Vec<ContinueReadingDto>, ApiError> {
+        self.get_json(&format!("api/me/continue-reading?count={count}")).await
+    }
+
     pub async fn chapters(&self, ids: &[i64]) -> Result<Vec<ChapterDto>, ApiError> {
         self.lookup("api/chapters/lookup", ids).await
     }
@@ -609,6 +629,19 @@ impl ManaxApi {
         read_json(response)
             .await
             .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    async fn post_unit(&self, path: &str, body: Option<&impl Serialize>) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        self.send(&Method::POST, &url, |http| {
+            let request = http.post(url.clone()).timeout(CALL_TIMEOUT);
+            match body {
+                Some(body) => request.json(body),
+                None => request,
+            }
+        })
+        .await?;
+        Ok(())
     }
 
     async fn put_unit(&self, path: &str, body: &impl Serialize) -> Result<(), ApiError> {
