@@ -1,4 +1,4 @@
-//! The receiving end of the push channel (see [`crate::notification`]).
+//! The receiving end of the push channel (see [`notification`]).
 
 use std::pin::pin;
 use std::time::Duration;
