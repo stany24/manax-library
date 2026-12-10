@@ -2,11 +2,13 @@ mod cache;
 mod error;
 mod notifications;
 
+use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use reqwest::header::HeaderValue;
 use reqwest::header::{ETAG, IF_NONE_MATCH, RETRY_AFTER};
+use reqwest::multipart::{Form, Part};
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -45,6 +47,12 @@ const LOOKUP_BATCH: usize = 1000;
 /// Rate-limited calls wait for the server's Retry-After this many times, when it is short.
 const RATE_LIMIT_RETRIES: u32 = 3;
 const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(10);
+/// An image is sent whole, then converted before the server answers.
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
+/// A server busy with the folder of a serie is asked again this many times, after about `BUSY_DELAY` (the C# client's
+/// policy).
+const BUSY_RETRIES: u32 = 20;
+const BUSY_DELAY: Duration = Duration::from_secs(3);
 
 #[derive(Clone)]
 struct Tokens {
@@ -69,6 +77,8 @@ pub struct ManaxApi {
     refresh_token: watch::Sender<Option<String>>,
     /// Posters and banners, revalidated by ETag. Cleared on sign-out.
     cache: Arc<dyn ResponseCache>,
+    /// `BUSY_DELAY`, shorter in tests.
+    busy_delay: Duration,
 }
 
 impl ManaxApi {
@@ -103,6 +113,7 @@ impl ManaxApi {
             refreshing: tokio::sync::Mutex::new(()),
             refresh_token: watch::Sender::new(None),
             cache,
+            busy_delay: BUSY_DELAY,
         })
     }
 
@@ -517,6 +528,38 @@ impl ManaxApi {
             .await
     }
 
+    /// Sets the first poster of a serie: `PosterAlreadyExists` when it has one. `InvalidPosterData` for what is not an
+    /// image of at most 20 MB. This and the other uploads are retried while the server is busy.
+    pub async fn upload_serie_poster(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
+        self.put_image(&format!("api/series/{id}/poster"), image, file_name, true)
+            .await
+    }
+
+    /// Sets the poster of a serie, replacing any. `InvalidPosterData` for what is not an image of at most 20 MB.
+    pub async fn replace_serie_poster(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
+        self.put_image(&format!("api/series/{id}/poster"), image, file_name, false)
+            .await
+    }
+
+    /// Sets the first banner of a serie: `BannerAlreadyExists` when it has one. `InvalidBannerData` for what is not an
+    /// image of at most 20 MB.
+    pub async fn upload_serie_banner(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
+        self.put_image(&format!("api/series/{id}/banner"), image, file_name, true)
+            .await
+    }
+
+    /// Sets the banner of a serie, replacing any. `InvalidBannerData` for what is not an image of at most 20 MB.
+    pub async fn replace_serie_banner(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
+        self.put_image(&format!("api/series/{id}/banner"), image, file_name, false)
+            .await
+    }
+
+    /// Sets the poster of a person, replacing any. `InvalidPersonPosterData` for what is not an image of at most 20 MB.
+    pub async fn set_person_poster(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
+        self.put_image(&format!("api/persons/{id}/poster"), image, file_name, false)
+            .await
+    }
+
     /// The ids of the chapters of a serie, by number.
     pub async fn serie_chapter_ids(&self, serie_id: i64) -> Result<Vec<i64>, ApiError> {
         self.get_json(&format!("api/series/{serie_id}/chapters")).await
@@ -704,6 +747,45 @@ impl ManaxApi {
         })
         .await?;
         Ok(())
+    }
+
+    /// Puts the image as the `file` of a form. With `only_when_absent`, the server refuses to replace one.
+    async fn put_image(
+        &self,
+        path: &str,
+        image: &[u8],
+        file_name: &str,
+        only_when_absent: bool,
+    ) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        let mut retries = 0;
+        loop {
+            // A form is consumed by its request: built again for each.
+            let result = self
+                .send_authorized(|http| {
+                    let part = Part::bytes(image.to_vec()).file_name(file_name.to_owned());
+                    let request = http
+                        .put(url.clone())
+                        .multipart(Form::new().part("file", part))
+                        .timeout(UPLOAD_TIMEOUT);
+                    match only_when_absent {
+                        true => request.header(IF_NONE_MATCH, "*"),
+                        false => request,
+                    }
+                })
+                .await;
+            match result {
+                Err(error) if error.status() == Some(StatusCode::SERVICE_UNAVAILABLE) && retries < BUSY_RETRIES => {
+                    retries += 1;
+                    tokio::time::sleep(jittered(self.busy_delay)).await;
+                }
+                result => {
+                    return result
+                        .map(drop)
+                        .inspect_err(|error| log_failure(&Method::PUT, &url, error));
+                }
+            }
+        }
     }
 
     async fn delete_unit(&self, path: &str) -> Result<(), ApiError> {
@@ -951,6 +1033,13 @@ async fn read_json<T: DeserializeOwned>(response: Response) -> Result<T, ApiErro
     serde_json::from_slice(&body).map_err(|error| ApiError::Decode(error.to_string()))
 }
 
+/// ±25%, so that clients turned away together do not come back together.
+fn jittered(delay: Duration) -> Duration {
+    // The keys of a `RandomState` differ from one to the next: enough randomness here.
+    let random = RandomState::new().hash_one(0u8) % 501;
+    delay.mul_f64(0.75 + random as f64 / 1000.0)
+}
+
 fn retry_after(response: &Response) -> Option<Duration> {
     let seconds: u64 = response
         .headers()
@@ -966,12 +1055,14 @@ fn retry_after(response: &Response) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+    use std::time::Duration;
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
 
-    use super::{CachedResponse, FileCache, ManaxApi, ResponseCache, Tokens};
+    use super::{ApiError, CachedResponse, FileCache, ManaxApi, ResponseCache, Tokens};
+    use crate::ErrorCode;
 
     fn tokens(refresh: &str) -> Option<Tokens> {
         Some(Tokens {
@@ -1070,5 +1161,59 @@ mod tests {
         assert!(cache.get(&url).is_some());
         api.sign_out();
         assert_eq!(cache.get(&url), None);
+    }
+
+    /// Answers each connection with the next of `responses` once its whole request is read, sending the request on.
+    async fn upload_server(responses: Vec<&'static str>) -> (String, mpsc::UnboundedReceiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (sender, receiver) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            for response in responses {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0; 1024];
+                // The closing boundary of the form ends the request.
+                while !request.ends_with(b"--\r\n") {
+                    let read = stream.read(&mut buffer).await.unwrap();
+                    assert!(read > 0, "request cut short");
+                    request.extend_from_slice(&buffer[..read]);
+                }
+                sender.send(String::from_utf8(request).unwrap()).unwrap();
+                stream.write_all(response.as_bytes()).await.unwrap();
+                stream.shutdown().await.unwrap();
+            }
+        });
+        (address, receiver)
+    }
+
+    #[tokio::test]
+    async fn uploads_are_retried_while_the_server_is_busy() {
+        let busy = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\nConnection: close\r\n\r\n21";
+        let ok = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let refused = "HTTP/1.1 412 Precondition Failed\r\nContent-Length: 2\r\nConnection: close\r\n\r\n17";
+        let (address, mut requests) = upload_server(vec![busy, ok, refused]).await;
+        let mut api = ManaxApi::new(&address).unwrap();
+        api.busy_delay = Duration::from_millis(1);
+        api.set_tokens(tokens("refresh"));
+
+        api.replace_serie_poster(1, b"image", "poster.png").await.unwrap();
+        for _ in 0..2 {
+            let request = requests.recv().await.unwrap();
+            assert!(request.starts_with("PUT /api/series/1/poster "), "{request}");
+            assert!(request.contains("name=\"file\"; filename=\"poster.png\""), "{request}");
+            assert!(request.contains("\r\n\r\nimage\r\n"), "{request}");
+            assert!(!request.contains("if-none-match"), "{request}");
+        }
+
+        let error = api.upload_serie_poster(1, b"image", "poster.png").await.unwrap_err();
+        assert!(matches!(
+            error,
+            ApiError::Refused {
+                code: ErrorCode::PosterAlreadyExists,
+                ..
+            }
+        ));
+        assert!(requests.recv().await.unwrap().contains("if-none-match: *"));
     }
 }
