@@ -1,15 +1,18 @@
+mod cache;
 mod error;
 mod notifications;
 
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use reqwest::header::RETRY_AFTER;
+use reqwest::header::HeaderValue;
+use reqwest::header::{ETAG, IF_NONE_MATCH, RETRY_AFTER};
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::watch;
 
+pub use cache::{CachedResponse, FileCache, NoCache, ResponseCache};
 pub use error::ApiError;
 
 use crate::ErrorCode;
@@ -54,10 +57,18 @@ pub struct ManaxApi {
     refreshing: tokio::sync::Mutex<()>,
     /// The refresh token of the session, `None` once it is over. Sent under the session lock, so in the same order.
     refresh_token: watch::Sender<Option<String>>,
+    /// Posters and banners, revalidated by ETag. Cleared on sign-out.
+    cache: Arc<dyn ResponseCache>,
 }
 
 impl ManaxApi {
+    /// Without a cache: every image is downloaded each time.
     pub fn new(address: &str) -> Result<Self, ApiError> {
+        Self::with_cache(address, Arc::new(NoCache))
+    }
+
+    /// Keeps posters and banners in `cache`, cleared when the user signs out.
+    pub fn with_cache(address: &str, cache: Arc<dyn ResponseCache>) -> Result<Self, ApiError> {
         let address = address.trim();
         let address = if address.contains("://") {
             address.to_owned()
@@ -81,6 +92,7 @@ impl ManaxApi {
             session: RwLock::default(),
             refreshing: tokio::sync::Mutex::new(()),
             refresh_token: watch::Sender::new(None),
+            cache,
         })
     }
 
@@ -88,9 +100,10 @@ impl ManaxApi {
         self.session.read().unwrap().tokens.is_some()
     }
 
-    /// Forgets the tokens without telling the server: the session stays open there.
+    /// Forgets the tokens and clears the cache without telling the server: the session stays open there.
     pub fn sign_out(&self) {
         self.set_tokens(None);
+        self.cache.clear();
     }
 
     /// The refresh token of the current session, for a client remembering it to `resume` later.
@@ -127,12 +140,13 @@ impl ManaxApi {
         self.sign_in("api/auth/resume", &body).await
     }
 
-    /// Ends this session on the server. The tokens are forgotten even when the call fails.
+    /// Ends this session on the server. The tokens are forgotten and the cache cleared even when the call fails.
     pub async fn logout(&self) -> Result<(), ApiError> {
         self.sign_out_at("api/auth/logout").await
     }
 
-    /// Ends every session of the user, on every device. The tokens are forgotten even when the call fails.
+    /// Ends every session of the user, on every device. The tokens are forgotten and the cache cleared even when the
+    /// call fails.
     pub async fn logout_everywhere(&self) -> Result<(), ApiError> {
         self.sign_out_at("api/auth/logout-everywhere").await
     }
@@ -245,13 +259,20 @@ impl ManaxApi {
 
     /// None when the serie has no poster.
     pub async fn serie_poster(&self, id: i64) -> Result<Option<Vec<u8>>, ApiError> {
-        match self.get_bytes(&format!("api/series/{id}/poster")).await {
-            Err(ApiError::Refused {
-                code: ErrorCode::SerieHasNoPoster,
-                ..
-            }) => Ok(None),
-            result => result.map(Some),
-        }
+        self.get_image(&format!("api/series/{id}/poster"), ErrorCode::SerieHasNoPoster)
+            .await
+    }
+
+    /// None when the serie has no banner.
+    pub async fn serie_banner(&self, id: i64) -> Result<Option<Vec<u8>>, ApiError> {
+        self.get_image(&format!("api/series/{id}/banner"), ErrorCode::SerieHasNoBanner)
+            .await
+    }
+
+    /// None when the person has no poster.
+    pub async fn person_poster(&self, id: i64) -> Result<Option<Vec<u8>>, ApiError> {
+        self.get_image(&format!("api/persons/{id}/poster"), ErrorCode::PersonHasNoPoster)
+            .await
     }
 
     /// The ids of the chapters of a serie, by number.
@@ -317,6 +338,7 @@ impl ManaxApi {
             .send(&Method::POST, &url, |http| http.post(url.clone()).timeout(CALL_TIMEOUT))
             .await;
         self.set_tokens(None);
+        self.cache.clear();
         result.map(drop)
     }
 
@@ -349,6 +371,64 @@ impl ManaxApi {
             .map_err(ApiError::from)
             .inspect_err(|error| log_failure(&Method::GET, &url, error))?;
         Ok(bytes.to_vec())
+    }
+
+    /// An image through the cache, `None` when the server refuses with `missing`. The cached copy is sent back only
+    /// after the server's `304` to its ETag; a `404` drops it.
+    async fn get_image(&self, path: &str, missing: ErrorCode) -> Result<Option<Vec<u8>>, ApiError> {
+        match self.get_cached_bytes(path).await {
+            Err(ApiError::Refused { code, .. }) if code == missing => Ok(None),
+            result => result.map(Some),
+        }
+    }
+
+    async fn get_cached_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
+        let url = self.url(path)?;
+        let cached = self.cache.get(&url);
+        let etag = cached
+            .as_ref()
+            .and_then(|cached| HeaderValue::from_str(&cached.etag).ok());
+        let result = self
+            .send_authorized(|http| {
+                let request = http.get(url.clone()).timeout(IMAGE_TIMEOUT);
+                match &etag {
+                    Some(etag) => request.header(IF_NONE_MATCH, etag.clone()),
+                    None => request,
+                }
+            })
+            .await;
+        let response = match result {
+            Ok(response) => response,
+            Err(error) if error.status() == Some(StatusCode::NOT_MODIFIED) && etag.is_some() => {
+                return Ok(cached.map(|cached| cached.content).unwrap_or_default());
+            }
+            Err(error) => {
+                if error.status() == Some(StatusCode::NOT_FOUND) {
+                    self.cache.remove(&url);
+                }
+                log_failure(&Method::GET, &url, &error);
+                return Err(error);
+            }
+        };
+        let etag = response
+            .headers()
+            .get(ETAG)
+            .and_then(|etag| etag.to_str().ok())
+            .map(str::to_owned);
+        let content = response
+            .bytes()
+            .await
+            .map_err(ApiError::from)
+            .inspect_err(|error| log_failure(&Method::GET, &url, error))?
+            .to_vec();
+        if let Some(etag) = etag
+            && !content.is_empty()
+        {
+            let entry = CachedResponse { etag, content };
+            self.cache.set(&url, &entry);
+            return Ok(entry.content);
+        }
+        Ok(content)
     }
 
     async fn lookup<T: DeserializeOwned>(&self, path: &str, ids: &[i64]) -> Result<Vec<T>, ApiError> {
@@ -526,7 +606,13 @@ fn retry_after(response: &Response) -> Option<Duration> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ManaxApi, Tokens};
+    use std::sync::Arc;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+    use tokio::sync::mpsc;
+
+    use super::{CachedResponse, FileCache, ManaxApi, ResponseCache, Tokens};
 
     fn tokens(refresh: &str) -> Option<Tokens> {
         Some(Tokens {
@@ -553,5 +639,77 @@ mod tests {
 
         api.sign_out();
         assert_eq!(*changes.borrow_and_update(), None);
+    }
+
+    /// Answers each connection with the next of `responses`, sending the `If-None-Match` of each request on.
+    async fn image_server(responses: Vec<&'static str>) -> (String, mpsc::UnboundedReceiver<Option<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (sender, receiver) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            for response in responses {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0; 1024];
+                while !request.ends_with(b"\r\n\r\n") {
+                    let read = stream.read(&mut buffer).await.unwrap();
+                    request.extend_from_slice(&buffer[..read]);
+                }
+                let request = String::from_utf8(request).unwrap();
+                let if_none_match = request.lines().find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("if-none-match")
+                        .then(|| value.trim().to_owned())
+                });
+                sender.send(if_none_match).unwrap();
+                stream.write_all(response.as_bytes()).await.unwrap();
+                stream.shutdown().await.unwrap();
+            }
+        });
+        (address, receiver)
+    }
+
+    #[tokio::test]
+    async fn images_are_cached_and_revalidated_by_etag() {
+        let ok = "HTTP/1.1 200 OK\r\nETag: \"v1\"\r\nContent-Length: 6\r\nConnection: close\r\n\r\nposter";
+        let not_modified = "HTTP/1.1 304 Not Modified\r\nETag: \"v1\"\r\nConnection: close\r\n\r\n";
+        let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\n13";
+        let (address, mut requests) = image_server(vec![ok, not_modified, not_found, ok]).await;
+        let folder = tempfile::tempdir().unwrap();
+        let cache = Arc::new(FileCache::new(folder.path()));
+        let api = ManaxApi::with_cache(&address, cache.clone()).unwrap();
+        api.set_tokens(tokens("refresh"));
+        let url = api.url("api/series/1/poster").unwrap();
+
+        // 200 stores.
+        assert_eq!(api.serie_poster(1).await.unwrap().as_deref(), Some(&b"poster"[..]));
+        assert_eq!(requests.recv().await.unwrap(), None);
+        let stored = CachedResponse {
+            etag: "\"v1\"".into(),
+            content: b"poster".to_vec(),
+        };
+        assert_eq!(cache.get(&url), Some(stored.clone()));
+
+        // 304 serves the cached bytes.
+        cache.set(
+            &url,
+            &CachedResponse {
+                etag: "\"v1\"".into(),
+                content: b"cached".to_vec(),
+            },
+        );
+        assert_eq!(api.serie_poster(1).await.unwrap().as_deref(), Some(&b"cached"[..]));
+        assert_eq!(requests.recv().await.unwrap().as_deref(), Some("\"v1\""));
+
+        // 404 drops.
+        assert_eq!(api.serie_poster(1).await.unwrap(), None, "SerieHasNoPoster");
+        assert_eq!(requests.recv().await.unwrap().as_deref(), Some("\"v1\""));
+        assert_eq!(cache.get(&url), None);
+
+        // Signing out clears.
+        api.serie_poster(1).await.unwrap();
+        assert!(cache.get(&url).is_some());
+        api.sign_out();
+        assert_eq!(cache.get(&url), None);
     }
 }
