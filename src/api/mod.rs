@@ -17,6 +17,7 @@ pub use error::ApiError;
 
 use crate::ErrorCode;
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
+use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
 use crate::dto::read::ReadDto;
 use crate::dto::search::Search;
@@ -240,6 +241,49 @@ impl ManaxApi {
         let url = self.url(&format!("api/users/{id}/permissions"))?;
         self.send(&Method::PUT, &url, |http| {
             http.put(url.clone()).json(permissions).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// The ids of the libraries the caller may see.
+    pub async fn library_ids(&self) -> Result<Vec<i64>, ApiError> {
+        self.get_json("api/libraries").await
+    }
+
+    pub async fn library(&self, id: i64) -> Result<LibraryDto, ApiError> {
+        self.get_json(&format!("api/libraries/{id}")).await
+    }
+
+    /// Returns the id of the new library. Refused with `InvalidLibraryData` for a blank name, `LibraryAlreadyExists`
+    /// when another library has the name.
+    pub async fn create_library(&self, library: &LibraryCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/libraries")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(library).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Refused with `InvalidLibraryData` for a blank name, `LibraryAlreadyExists` when another library has the name.
+    pub async fn update_library(&self, id: i64, library: &LibraryUpdateDto) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/libraries/{id}"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(library).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Its series are kept, without a library.
+    pub async fn delete_library(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/libraries/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
         })
         .await?;
         Ok(())
