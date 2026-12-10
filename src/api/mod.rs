@@ -38,6 +38,8 @@ use crate::logging::LogName;
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Pages and posters are larger, and the server reads them out of an archive.
 const IMAGE_TIMEOUT: Duration = Duration::from_secs(30);
+/// A whole chapter: hundreds of MB on a slow link.
+const ARCHIVE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// The most ids `lookup` endpoints take at once.
 const LOOKUP_BATCH: usize = 1000;
 /// Rate-limited calls wait for the server's Retry-After this many times, when it is short.
@@ -598,6 +600,17 @@ impl ManaxApi {
             .await
     }
 
+    /// The cbz of a chapter, whole.
+    pub async fn chapter_archive(&self, chapter_id: i64) -> Result<Vec<u8>, ApiError> {
+        self.get_bytes_within(&format!("api/chapters/{chapter_id}/archive"), ARCHIVE_TIMEOUT)
+            .await
+    }
+
+    /// Deletes the chapter and its file. `ServerBusy` while the folder of its serie is in use.
+    pub async fn delete_chapter(&self, chapter_id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/chapters/{chapter_id}")).await
+    }
+
     pub async fn server_settings(&self) -> Result<SettingsDataDto, ApiError> {
         self.get_json("api/settings").await
     }
@@ -703,9 +716,13 @@ impl ManaxApi {
     }
 
     async fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
+        self.get_bytes_within(path, IMAGE_TIMEOUT).await
+    }
+
+    async fn get_bytes_within(&self, path: &str, timeout: Duration) -> Result<Vec<u8>, ApiError> {
         let url = self.url(path)?;
         let response = self
-            .send(&Method::GET, &url, |http| http.get(url.clone()).timeout(IMAGE_TIMEOUT))
+            .send(&Method::GET, &url, |http| http.get(url.clone()).timeout(timeout))
             .await?;
         let bytes = response
             .bytes()
