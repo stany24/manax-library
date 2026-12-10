@@ -26,6 +26,7 @@ use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
 use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
+use crate::dto::save_point::{SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto, SavePointDto};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::setting::SettingsDataDto;
@@ -38,6 +39,8 @@ use crate::dto::volume::{SerieVolumesEditDto, VolumeCreateDto, VolumeDto, Volume
 use crate::logging::LogName;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
+/// For the calls that walk the files of a save point.
+const MEASURE_TIMEOUT: Duration = Duration::from_secs(300);
 /// Pages and posters are larger, and the server reads them out of an archive.
 const IMAGE_TIMEOUT: Duration = Duration::from_secs(30);
 /// A whole chapter: hundreds of MB on a slow link.
@@ -268,6 +271,60 @@ impl ManaxApi {
     /// Every optional feature and whether it is on.
     pub async fn features(&self) -> Result<Vec<Feature>, ApiError> {
         self.get_json("api/features").await
+    }
+
+    /// Switches these features; the others are left as they are.
+    pub async fn set_features(&self, features: &[Feature]) -> Result<(), ApiError> {
+        let url = self.url("api/features")?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(features).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    pub async fn save_point_ids(&self) -> Result<Vec<i64>, ApiError> {
+        self.get_json("api/save-points").await
+    }
+
+    pub async fn save_point(&self, id: i64) -> Result<SavePointDto, ApiError> {
+        self.get_json(&format!("api/save-points/{id}")).await
+    }
+
+    /// Returns the id of the new save point. Refused with `SavePointPathDoesNotExist`, `SavePointAlreadyExists` or
+    /// `SavePointCannotBeNested`.
+    pub async fn create_save_point(&self, save_point: &SavePointCreateDto) -> Result<i64, ApiError> {
+        self.post_id("api/save-points", save_point).await
+    }
+
+    /// Starts moving its series to the other save points, after which it is deleted: success means started, the
+    /// progress and the outcome are notified. `SavePointDeletionInProgress` while another deletion runs.
+    pub async fn delete_save_point(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/save-points/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            // The server measures the series before answering.
+            http.delete(url.clone()).timeout(MEASURE_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// What deleting the save point would move, and why it would be refused if it would. Starts nothing.
+    pub async fn save_point_deletion_preview(&self, id: i64) -> Result<SavePointDeletionPreviewDto, ApiError> {
+        let url = self.url(&format!("api/save-points/{id}/deletion-preview"))?;
+        let response = self
+            .send(&Method::GET, &url, |http| {
+                http.get(url.clone()).timeout(MEASURE_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::GET, &url, error))
+    }
+
+    /// The deletions running, to catch up on missed notifications.
+    pub async fn save_point_deletions(&self) -> Result<Vec<SavePointDeletionDto>, ApiError> {
+        self.get_json("api/save-points/deletions").await
     }
 
     /// Every age rating. Refused with `FeatureDisabled` while the `AgeRating` feature is off.
