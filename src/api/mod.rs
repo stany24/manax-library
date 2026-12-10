@@ -7,6 +7,7 @@ use reqwest::header::RETRY_AFTER;
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use tokio::sync::watch;
 
 pub use error::ApiError;
 
@@ -46,6 +47,8 @@ pub struct ManaxApi {
     base: Url,
     session: RwLock<Session>,
     refreshing: tokio::sync::Mutex<()>,
+    /// The refresh token of the session, `None` once it is over. Sent under the session lock, so in the same order.
+    refresh_token: watch::Sender<Option<String>>,
 }
 
 impl ManaxApi {
@@ -72,6 +75,7 @@ impl ManaxApi {
             base,
             session: RwLock::default(),
             refreshing: tokio::sync::Mutex::new(()),
+            refresh_token: watch::Sender::new(None),
         })
     }
 
@@ -92,6 +96,12 @@ impl ManaxApi {
             .tokens
             .as_ref()
             .map(|tokens| tokens.refresh.clone())
+    }
+
+    /// Follows the refresh token: the server replaces it on every refresh, so a client remembering it saves each new
+    /// one. `None` once the session is over (signed out, or refused by the server).
+    pub fn refresh_token_changes(&self) -> watch::Receiver<Option<String>> {
+        self.refresh_token.subscribe()
     }
 
     /// On a server with no user yet, claims it instead.
@@ -357,8 +367,7 @@ impl ManaxApi {
                 if error.is_authentication_lost() {
                     let mut session = self.session.write().unwrap();
                     if session.generation == generation {
-                        session.tokens = None;
-                        session.generation += 1;
+                        self.replace_tokens(&mut session, None);
                     }
                 }
                 Err(error)
@@ -373,9 +382,18 @@ impl ManaxApi {
     }
 
     fn set_tokens(&self, tokens: Option<Tokens>) {
-        let mut session = self.session.write().unwrap();
+        self.replace_tokens(&mut self.session.write().unwrap(), tokens);
+    }
+
+    fn replace_tokens(&self, session: &mut Session, tokens: Option<Tokens>) {
+        let refresh = tokens.as_ref().map(|tokens| tokens.refresh.clone());
         session.tokens = tokens;
         session.generation += 1;
+        self.refresh_token.send_if_modified(|current| {
+            let changed = *current != refresh;
+            *current = refresh;
+            changed
+        });
     }
 
     fn url(&self, path: &str) -> Result<Url, ApiError> {
@@ -424,4 +442,36 @@ fn retry_after(response: &Response) -> Option<Duration> {
         .parse()
         .ok()?;
     Some(Duration::from_secs(seconds))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ManaxApi, Tokens};
+
+    fn tokens(refresh: &str) -> Option<Tokens> {
+        Some(Tokens {
+            access: "access".into(),
+            refresh: refresh.into(),
+        })
+    }
+
+    #[test]
+    fn refresh_token_changes_follow_the_session() {
+        let api = ManaxApi::new("localhost").unwrap();
+        let mut changes = api.refresh_token_changes();
+        assert_eq!(*changes.borrow_and_update(), None);
+
+        api.set_tokens(tokens("first"));
+        assert!(changes.has_changed().unwrap());
+        assert_eq!(changes.borrow_and_update().as_deref(), Some("first"));
+
+        api.set_tokens(tokens("first"));
+        assert!(!changes.has_changed().unwrap(), "the same token is no change");
+
+        api.set_tokens(tokens("second"));
+        assert_eq!(changes.borrow_and_update().as_deref(), Some("second"));
+
+        api.sign_out();
+        assert_eq!(*changes.borrow_and_update(), None);
+    }
 }
