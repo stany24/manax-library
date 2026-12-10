@@ -24,6 +24,7 @@ use crate::dto::read::ReadDto;
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::setting::SettingsDataDto;
+use crate::dto::tag::{TagCreateDto, TagDto, TagUpdateDto};
 use crate::dto::user::{
     TokenRefreshRequestDto, UserCreateDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto,
     UserUpdateDto,
@@ -322,6 +323,51 @@ impl ManaxApi {
     /// Its series are kept, without a library.
     pub async fn delete_library(&self, id: i64) -> Result<(), ApiError> {
         let url = self.url(&format!("api/libraries/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// The ids of the tags the caller may see.
+    pub async fn tag_ids(&self) -> Result<Vec<i64>, ApiError> {
+        self.get_json("api/tags").await
+    }
+
+    /// With the ids of its series the caller may see.
+    pub async fn tag(&self, id: i64) -> Result<TagDto, ApiError> {
+        self.get_json(&format!("api/tags/{id}")).await
+    }
+
+    /// Returns the id of the new tag, unrated. Refused with `InvalidTagData` for a blank name, `TagAlreadyExists` when
+    /// another tag has the name.
+    pub async fn create_tag(&self, tag: &TagCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/tags")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(tag).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// A new age rating rerates its series. Refused with `InvalidTagData` for a blank name, `TagAlreadyExists` when
+    /// another tag has the name.
+    pub async fn update_tag(&self, id: i64, tag: &TagUpdateDto) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/tags/{id}"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(tag).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Removes it from every serie, which are rerated.
+    pub async fn delete_tag(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/tags/{id}"))?;
         self.send(&Method::DELETE, &url, |http| {
             http.delete(url.clone()).timeout(CALL_TIMEOUT)
         })
