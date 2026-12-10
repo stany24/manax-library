@@ -43,3 +43,27 @@ pub struct UserLoginResultDto {
 pub struct TokenRefreshRequestDto {
     pub refresh_token: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserPasswordChangeDto {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_change_is_camel_case() {
+        let change = UserPasswordChangeDto {
+            current_password: "old".into(),
+            new_password: "new".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(change).unwrap(),
+            serde_json::json!({ "currentPassword": "old", "newPassword": "new" })
+        );
+    }
+}

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 pub use error::ApiError;
@@ -14,7 +15,7 @@ use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::permission::Permission;
 use crate::dto::serie::SerieDto;
 use crate::dto::setting::SettingsDataDto;
-use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto};
+use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto};
 use crate::logging::LogName;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -78,33 +79,65 @@ impl ManaxApi {
         self.session.read().unwrap().tokens.is_some()
     }
 
+    /// Forgets the tokens without telling the server: the session stays open there.
     pub fn sign_out(&self) {
         self.set_tokens(None);
     }
 
+    /// The refresh token of the current session, for a client remembering it to `resume` later.
+    pub fn refresh_token(&self) -> Option<String> {
+        self.session
+            .read()
+            .unwrap()
+            .tokens
+            .as_ref()
+            .map(|tokens| tokens.refresh.clone())
+    }
+
+    /// On a server with no user yet, claims it instead.
     pub async fn login(&self, username: &str, password: &str) -> Result<UserDto, ApiError> {
-        let body = UserLoginDto {
-            username: username.to_owned(),
-            password: password.to_owned(),
+        self.sign_in("api/auth/login", &credentials(username, password)).await
+    }
+
+    /// Becomes the owner of a server with no user yet. Refused with `ServerAlreadyClaimed` afterwards.
+    pub async fn claim(&self, username: &str, password: &str) -> Result<UserDto, ApiError> {
+        self.sign_in("api/auth/claim", &credentials(username, password)).await
+    }
+
+    /// Resumes a remembered session on start-up; the server counts it as signing in.
+    pub async fn resume(&self, refresh_token: &str) -> Result<UserDto, ApiError> {
+        let body = TokenRefreshRequestDto {
+            refresh_token: refresh_token.to_owned(),
         };
-        let url = self.url("api/auth/login")?;
-        let result: UserLoginResultDto = async {
-            let response = self
-                .http
-                .post(url.clone())
-                .json(&body)
-                .timeout(CALL_TIMEOUT)
-                .send()
-                .await?;
-            read_json(checked(response).await?).await
-        }
-        .await
-        .inspect_err(|error| log_failure(&Method::POST, &url, error))?;
-        self.set_tokens(Some(Tokens {
-            access: result.access_token,
-            refresh: result.refresh_token,
-        }));
-        Ok(result.user)
+        self.sign_in("api/auth/resume", &body).await
+    }
+
+    /// Ends this session on the server. The tokens are forgotten even when the call fails.
+    pub async fn logout(&self) -> Result<(), ApiError> {
+        self.sign_out_at("api/auth/logout").await
+    }
+
+    /// Ends every session of the user, on every device. The tokens are forgotten even when the call fails.
+    pub async fn logout_everywhere(&self) -> Result<(), ApiError> {
+        self.sign_out_at("api/auth/logout-everywhere").await
+    }
+
+    /// Every session of the user ends; this one goes on with the new tokens the server answers.
+    pub async fn change_password(&self, current_password: &str, new_password: &str) -> Result<UserDto, ApiError> {
+        let body = UserPasswordChangeDto {
+            current_password: current_password.to_owned(),
+            new_password: new_password.to_owned(),
+        };
+        let url = self.url("api/me/password")?;
+        let response = self
+            .send(&Method::PUT, &url, |http| {
+                http.put(url.clone()).json(&body).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        let result: UserLoginResultDto = read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::PUT, &url, error))?;
+        Ok(self.install(result))
     }
 
     /// The permissions of the signed-in user.
@@ -168,6 +201,41 @@ impl ManaxApi {
         })
         .await?;
         Ok(())
+    }
+
+    /// Posts `body` without a token and installs the tokens answered.
+    async fn sign_in(&self, path: &str, body: &impl Serialize) -> Result<UserDto, ApiError> {
+        let url = self.url(path)?;
+        let result: UserLoginResultDto = async {
+            let response = self
+                .http
+                .post(url.clone())
+                .json(body)
+                .timeout(CALL_TIMEOUT)
+                .send()
+                .await?;
+            read_json(checked(response).await?).await
+        }
+        .await
+        .inspect_err(|error| log_failure(&Method::POST, &url, error))?;
+        Ok(self.install(result))
+    }
+
+    async fn sign_out_at(&self, path: &str) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        let result = self
+            .send(&Method::POST, &url, |http| http.post(url.clone()).timeout(CALL_TIMEOUT))
+            .await;
+        self.set_tokens(None);
+        result.map(drop)
+    }
+
+    fn install(&self, result: UserLoginResultDto) -> UserDto {
+        self.set_tokens(Some(Tokens {
+            access: result.access_token,
+            refresh: result.refresh_token,
+        }));
+        result.user
     }
 
     async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
@@ -323,6 +391,13 @@ fn log_failure(method: &Method, url: &Url, error: &ApiError) {
         None => url.path().to_owned(),
     };
     tracing::warn!(%method, path = %LogName::request(request), %error, "call failed");
+}
+
+fn credentials(username: &str, password: &str) -> UserLoginDto {
+    UserLoginDto {
+        username: username.to_owned(),
+        password: password.to_owned(),
+    }
 }
 
 async fn checked(response: Response) -> Result<Response, ApiError> {
