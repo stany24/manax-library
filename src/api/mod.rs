@@ -19,7 +19,8 @@ use crate::ErrorCode;
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::permission::Permission;
 use crate::dto::read::ReadDto;
-use crate::dto::serie::SerieDto;
+use crate::dto::search::Search;
+use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::setting::SettingsDataDto;
 use crate::dto::user::{
     TokenRefreshRequestDto, UserCreateDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto,
@@ -257,6 +258,63 @@ impl ManaxApi {
         self.lookup("api/series/lookup", ids).await
     }
 
+    /// The ids of the visible series passing every filter.
+    pub async fn search_series(&self, search: &Search) -> Result<Vec<i64>, ApiError> {
+        let url = self.url("api/series/search")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(search).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Returns the id of the new serie. Refused with `InvalidSerieData` for a blank title, `NoSavePointAvailable`
+    /// without a save point.
+    pub async fn create_serie(&self, serie: &SerieCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/series")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(serie).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Refused with `InvalidSerieData` for a blank title or a serie related twice with different types.
+    pub async fn update_serie(&self, id: i64, serie: &SerieUpdateDto) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/series/{id}"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(serie).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Replaces the relations of a serie and nothing else. Needs the `RelatedSeries` feature.
+    pub async fn set_serie_relations(&self, id: i64, relations: &[SerieRelationDto]) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/series/{id}/relations"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(relations).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Deletes the serie with its folder: chapters, poster and banner. `ServerBusy` while its folder is in use.
+    pub async fn delete_serie(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/series/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
     /// None when the serie has no poster.
     pub async fn serie_poster(&self, id: i64) -> Result<Option<Vec<u8>>, ApiError> {
         self.get_image(&format!("api/series/{id}/poster"), ErrorCode::SerieHasNoPoster)
@@ -278,6 +336,11 @@ impl ManaxApi {
     /// The ids of the chapters of a serie, by number.
     pub async fn serie_chapter_ids(&self, serie_id: i64) -> Result<Vec<i64>, ApiError> {
         self.get_json(&format!("api/series/{serie_id}/chapters")).await
+    }
+
+    /// The numbers of the chapters of a serie, in order.
+    pub async fn serie_chapter_numbers(&self, serie_id: i64) -> Result<Vec<u32>, ApiError> {
+        self.get_json(&format!("api/series/{serie_id}/chapter-numbers")).await
     }
 
     /// The reads of the signed-in user in a serie, one per chapter started.
