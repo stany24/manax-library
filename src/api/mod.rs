@@ -20,6 +20,8 @@ use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingDto, AgeRatingUpdateDt
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
+use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
+use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
 use crate::dto::read::ReadDto;
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
@@ -375,6 +377,49 @@ impl ManaxApi {
         Ok(())
     }
 
+    /// Every person, with their credits on the series the caller may see.
+    pub async fn persons(&self) -> Result<Vec<PersonDto>, ApiError> {
+        self.get_json("api/persons").await
+    }
+
+    /// Returns the id of the new person. Refused with `InvalidPersonData` when the names and pseudonym are all blank,
+    /// `PersonAlreadyExists` when another person has the same three.
+    pub async fn create_person(&self, person: &PersonCreateDto) -> Result<i64, ApiError> {
+        self.post_id("api/persons", person).await
+    }
+
+    /// Refused with `InvalidPersonData` when the names and pseudonym are all blank, `PersonAlreadyExists` when another
+    /// person has the same three.
+    pub async fn update_person(&self, id: i64, person: &PersonUpdateDto) -> Result<(), ApiError> {
+        self.put_unit(&format!("api/persons/{id}"), person).await
+    }
+
+    /// Removes them from every serie, with their poster.
+    pub async fn delete_person(&self, id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/persons/{id}")).await
+    }
+
+    pub async fn person_roles(&self) -> Result<Vec<PersonRoleDto>, ApiError> {
+        self.get_json("api/person-roles").await
+    }
+
+    /// Returns the id of the new person role. Refused with `InvalidPersonRoleData` for a blank name,
+    /// `PersonRoleAlreadyExists` when another person role has the name.
+    pub async fn create_person_role(&self, role: &PersonRoleCreateDto) -> Result<i64, ApiError> {
+        self.post_id("api/person-roles", role).await
+    }
+
+    /// Refused with `InvalidPersonRoleData` for a blank name, `PersonRoleAlreadyExists` when another person role has
+    /// the name.
+    pub async fn update_person_role(&self, id: i64, role: &PersonRoleUpdateDto) -> Result<(), ApiError> {
+        self.put_unit(&format!("api/person-roles/{id}"), role).await
+    }
+
+    /// Removes the credits given in it from every serie.
+    pub async fn delete_person_role(&self, id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/person-roles/{id}")).await
+    }
+
     pub async fn serie_ids(&self) -> Result<Vec<i64>, ApiError> {
         self.get_json("api/series").await
     }
@@ -551,6 +596,37 @@ impl ManaxApi {
         read_json(response)
             .await
             .inspect_err(|error| log_failure(&Method::GET, &url, error))
+    }
+
+    /// Posts the body, returning the id the server answers with.
+    async fn post_id(&self, path: &str, body: &impl Serialize) -> Result<i64, ApiError> {
+        let url = self.url(path)?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(body).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    async fn put_unit(&self, path: &str, body: &impl Serialize) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(body).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_unit(&self, path: &str) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
     }
 
     async fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
