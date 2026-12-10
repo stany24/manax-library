@@ -16,6 +16,7 @@ pub use cache::{CachedResponse, FileCache, NoCache, ResponseCache};
 pub use error::ApiError;
 
 use crate::ErrorCode;
+use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingDto, AgeRatingUpdateDto};
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
 use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
@@ -241,6 +242,45 @@ impl ManaxApi {
         let url = self.url(&format!("api/users/{id}/permissions"))?;
         self.send(&Method::PUT, &url, |http| {
             http.put(url.clone()).json(permissions).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Every age rating. Refused with `FeatureDisabled` while the `AgeRating` feature is off.
+    pub async fn age_ratings(&self) -> Result<Vec<AgeRatingDto>, ApiError> {
+        self.get_json("api/age-ratings").await
+    }
+
+    /// Returns the id of the new age rating. Refused with `InvalidAgeRatingData` for a blank name or a value below 0.
+    pub async fn create_age_rating(&self, rating: &AgeRatingCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/age-ratings")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(rating).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// A new value rerates every serie rated through its tags or library. Refused with `InvalidAgeRatingData` for a
+    /// blank name or a value below 0.
+    pub async fn update_age_rating(&self, id: i64, rating: &AgeRatingUpdateDto) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/age-ratings/{id}"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(rating).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Refused with `AgeRatingInUse` while a user, serie, tag or library has it.
+    pub async fn delete_age_rating(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/age-ratings/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
         })
         .await?;
         Ok(())
