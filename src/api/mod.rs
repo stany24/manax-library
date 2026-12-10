@@ -120,6 +120,15 @@ impl ManaxApi {
         })
     }
 
+    /// The server's `host[:port]`, the port left out when it is the scheme's default.
+    pub fn authority(&self) -> String {
+        let host = self.base.host_str().unwrap_or_default();
+        match self.base.port() {
+            Some(port) => format!("{host}:{port}"),
+            None => host.to_owned(),
+        }
+    }
+
     pub fn is_signed_in(&self) -> bool {
         self.session.read().unwrap().tokens.is_some()
     }
@@ -1272,5 +1281,17 @@ mod tests {
             }
         ));
         assert!(requests.recv().await.unwrap().contains("if-none-match: *"));
+    }
+}
+
+#[cfg(test)]
+mod authority_tests {
+    use super::ManaxApi;
+
+    #[test]
+    fn authority_names_the_port_only_when_not_the_default() {
+        let authority = |address| ManaxApi::new(address).unwrap().authority();
+        assert_eq!(authority("http://localhost:5246"), "localhost:5246");
+        assert_eq!(authority("https://manga.example:443/base"), "manga.example");
     }
 }
