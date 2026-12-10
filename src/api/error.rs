@@ -31,6 +31,14 @@ impl ApiError {
         }
     }
 
+    /// The HTTP status the server answered, for a failure that has one.
+    pub fn status(&self) -> Option<StatusCode> {
+        match self {
+            Self::Refused { status, .. } | Self::Status { status, .. } => Some(*status),
+            _ => None,
+        }
+    }
+
     /// The session is over (its refresh token was refused): sign in again.
     pub fn is_authentication_lost(&self) -> bool {
         matches!(self, Self::NotSignedIn) || self.code() == Some(ErrorCode::InvalidToken)
