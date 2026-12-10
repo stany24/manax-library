@@ -18,6 +18,7 @@ pub use error::ApiError;
 use crate::ErrorCode;
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingDto, AgeRatingUpdateDto};
 use crate::dto::chapter::{ChapterDto, PageSizeDto};
+use crate::dto::feature::Feature;
 use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
@@ -249,6 +250,11 @@ impl ManaxApi {
         })
         .await?;
         Ok(())
+    }
+
+    /// Every optional feature and whether it is on.
+    pub async fn features(&self) -> Result<Vec<Feature>, ApiError> {
+        self.get_json("api/features").await
     }
 
     /// Every age rating. Refused with `FeatureDisabled` while the `AgeRating` feature is off.
