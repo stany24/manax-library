@@ -31,6 +31,7 @@ use crate::dto::user::{
     TokenRefreshRequestDto, UserCreateDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto,
     UserUpdateDto,
 };
+use crate::dto::volume::{SerieVolumesEditDto, VolumeCreateDto, VolumeDto, VolumeUpdateDto};
 use crate::logging::LogName;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -541,6 +542,39 @@ impl ManaxApi {
     /// The series the signed-in user is reading, last read first; the server takes `count` from 1 to 100.
     pub async fn continue_reading(&self, count: u32) -> Result<Vec<ContinueReadingDto>, ApiError> {
         self.get_json(&format!("api/me/continue-reading?count={count}")).await
+    }
+
+    /// The volumes of a serie, by first chapter.
+    pub async fn serie_volumes(&self, serie_id: i64) -> Result<Vec<VolumeDto>, ApiError> {
+        self.get_json(&format!("api/series/{serie_id}/volumes")).await
+    }
+
+    /// Deletes, changes and creates volumes of a serie at once, all or nothing. The ranges are checked as the volumes
+    /// end up, so volumes can trade ranges: `InvalidVolumeData` for an end before its start, `VolumesCannotOverlap`.
+    /// Deleting needs `DeleteVolumes` too.
+    pub async fn edit_serie_volumes(&self, serie_id: i64, edit: &SerieVolumesEditDto) -> Result<(), ApiError> {
+        self.put_unit(&format!("api/series/{serie_id}/volumes"), edit).await
+    }
+
+    pub async fn volume(&self, id: i64) -> Result<VolumeDto, ApiError> {
+        self.get_json(&format!("api/volumes/{id}")).await
+    }
+
+    /// Returns the id of the new volume. Refused with `InvalidVolumeData` for an end before its start,
+    /// `VolumesCannotOverlap` when it overlaps another volume of the serie.
+    pub async fn create_volume(&self, volume: &VolumeCreateDto) -> Result<i64, ApiError> {
+        self.post_id("api/volumes", volume).await
+    }
+
+    /// Refused with `InvalidVolumeData` for an end before its start, `VolumesCannotOverlap` when it overlaps another
+    /// volume of the serie.
+    pub async fn update_volume(&self, id: i64, volume: &VolumeUpdateDto) -> Result<(), ApiError> {
+        self.put_unit(&format!("api/volumes/{id}"), volume).await
+    }
+
+    /// Its chapters are kept.
+    pub async fn delete_volume(&self, id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/volumes/{id}")).await
     }
 
     pub async fn chapters(&self, ids: &[i64]) -> Result<Vec<ChapterDto>, ApiError> {
