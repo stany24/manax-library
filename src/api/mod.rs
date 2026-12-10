@@ -4,7 +4,7 @@ use std::sync::RwLock;
 use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
-use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, Url};
 use serde::de::DeserializeOwned;
 
 pub use error::ApiError;
@@ -15,6 +15,7 @@ use crate::dto::permission::Permission;
 use crate::dto::serie::SerieDto;
 use crate::dto::setting::SettingsDataDto;
 use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto};
+use crate::logging::LogName;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Pages and posters are larger, and the server reads them out of an archive.
@@ -86,14 +87,19 @@ impl ManaxApi {
             username: username.to_owned(),
             password: password.to_owned(),
         };
-        let response = self
-            .http
-            .post(self.url("api/auth/login")?)
-            .json(&body)
-            .timeout(CALL_TIMEOUT)
-            .send()
-            .await?;
-        let result: UserLoginResultDto = read_json(checked(response).await?).await?;
+        let url = self.url("api/auth/login")?;
+        let result: UserLoginResultDto = async {
+            let response = self
+                .http
+                .post(url.clone())
+                .json(&body)
+                .timeout(CALL_TIMEOUT)
+                .send()
+                .await?;
+            read_json(checked(response).await?).await
+        }
+        .await
+        .inspect_err(|error| log_failure(&Method::POST, &url, error))?;
         self.set_tokens(Some(Tokens {
             access: result.access_token,
             refresh: result.refresh_token,
@@ -157,20 +163,34 @@ impl ManaxApi {
     /// Refused with `InvalidSettings` when they break a rule of `SettingsDataDto::validate`.
     pub async fn set_server_settings(&self, settings: &SettingsDataDto) -> Result<(), ApiError> {
         let url = self.url("api/settings")?;
-        self.send(|http| http.put(url.clone()).json(settings).timeout(CALL_TIMEOUT))
-            .await?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(settings).timeout(CALL_TIMEOUT)
+        })
+        .await?;
         Ok(())
     }
 
     async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, ApiError> {
         let url = self.url(path)?;
-        read_json(self.send(|http| http.get(url.clone()).timeout(CALL_TIMEOUT)).await?).await
+        let response = self
+            .send(&Method::GET, &url, |http| http.get(url.clone()).timeout(CALL_TIMEOUT))
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::GET, &url, error))
     }
 
     async fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
         let url = self.url(path)?;
-        let response = self.send(|http| http.get(url.clone()).timeout(IMAGE_TIMEOUT)).await?;
-        Ok(response.bytes().await?.to_vec())
+        let response = self
+            .send(&Method::GET, &url, |http| http.get(url.clone()).timeout(IMAGE_TIMEOUT))
+            .await?;
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(ApiError::from)
+            .inspect_err(|error| log_failure(&Method::GET, &url, error))?;
+        Ok(bytes.to_vec())
     }
 
     async fn lookup<T: DeserializeOwned>(&self, path: &str, ids: &[i64]) -> Result<Vec<T>, ApiError> {
@@ -178,16 +198,32 @@ impl ManaxApi {
         let mut all = Vec::with_capacity(ids.len());
         for batch in ids.chunks(LOOKUP_BATCH) {
             let response = self
-                .send(|http| http.post(url.clone()).json(batch).timeout(CALL_TIMEOUT))
+                .send(&Method::POST, &url, |http| {
+                    http.post(url.clone()).json(batch).timeout(CALL_TIMEOUT)
+                })
                 .await?;
-            all.extend(read_json::<Vec<T>>(response).await?);
+            let batch = read_json::<Vec<T>>(response)
+                .await
+                .inspect_err(|error| log_failure(&Method::POST, &url, error))?;
+            all.extend(batch);
         }
         Ok(all)
     }
 
-    /// Sends with the access token. A rejected token is refreshed once and the request sent again; a short rate
-    /// limit is waited out.
-    async fn send(&self, request: impl Fn(&Client) -> RequestBuilder) -> Result<Response, ApiError> {
+    /// Sends with the access token, logging a failure by `method` and the path of `url`. A rejected token is
+    /// refreshed once and the request sent again; a short rate limit is waited out.
+    async fn send(
+        &self,
+        method: &Method,
+        url: &Url,
+        request: impl Fn(&Client) -> RequestBuilder,
+    ) -> Result<Response, ApiError> {
+        self.send_authorized(request)
+            .await
+            .inspect_err(|error| log_failure(method, url, error))
+    }
+
+    async fn send_authorized(&self, request: impl Fn(&Client) -> RequestBuilder) -> Result<Response, ApiError> {
         let mut rate_limited = 0;
         loop {
             let (token, generation) = self.current_token()?;
@@ -228,16 +264,20 @@ impl ManaxApi {
             }
         };
 
-        let response = self
-            .http
-            .post(self.url("api/auth/refresh")?)
-            .json(&TokenRefreshRequestDto { refresh_token: refresh })
-            .timeout(CALL_TIMEOUT)
-            .send()
-            .await?;
-        match checked(response).await {
-            Ok(response) => {
-                let result: UserLoginResultDto = read_json(response).await?;
+        let url = self.url("api/auth/refresh")?;
+        let result: Result<UserLoginResultDto, ApiError> = async {
+            let response = self
+                .http
+                .post(url.clone())
+                .json(&TokenRefreshRequestDto { refresh_token: refresh })
+                .timeout(CALL_TIMEOUT)
+                .send()
+                .await?;
+            read_json(checked(response).await?).await
+        }
+        .await;
+        match result {
+            Ok(result) => {
                 self.set_tokens(Some(Tokens {
                     access: result.access_token,
                     refresh: result.refresh_token,
@@ -245,7 +285,7 @@ impl ManaxApi {
                 Ok(())
             }
             Err(error) => {
-                tracing::warn!(error = %error.key(), "access token refresh failed");
+                log_failure(&Method::POST, &url, &error);
                 if error.is_authentication_lost() {
                     let mut session = self.session.write().unwrap();
                     if session.generation == generation {
@@ -273,6 +313,16 @@ impl ManaxApi {
     fn url(&self, path: &str) -> Result<Url, ApiError> {
         self.base.join(path).map_err(|_| ApiError::InvalidAddress)
     }
+}
+
+/// The server address is left out: the log files are attached to bug reports. The query may name a folder, so it is a
+/// `LogName`.
+fn log_failure(method: &Method, url: &Url, error: &ApiError) {
+    let request = match url.query() {
+        Some(query) => format!("{}?{query}", url.path()),
+        None => url.path().to_owned(),
+    };
+    tracing::warn!(%method, path = %LogName::request(request), %error, "call failed");
 }
 
 async fn checked(response: Response) -> Result<Response, ApiError> {
