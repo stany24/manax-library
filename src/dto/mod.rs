@@ -9,6 +9,7 @@ pub mod person_role;
 pub mod rank;
 pub mod read;
 pub mod save_point;
+pub mod search;
 pub mod serie;
 pub mod setting;
 pub mod tag;
