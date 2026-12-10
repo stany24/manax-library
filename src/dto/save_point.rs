@@ -1,6 +1,8 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::ErrorCode;
+
 /// A folder on the server's disks where series are stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,4 +28,15 @@ pub struct SavePointDeletionDto {
     pub path: String,
     pub moved_series: i32,
     pub total_series: i32,
+}
+
+/// What deleting a save point would move to the others, checked as the deletion itself checks it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavePointDeletionPreviewDto {
+    pub series_count: i32,
+    /// The size in bytes of the files of those series.
+    pub size: i64,
+    /// Why the deletion would be refused, none when it would start.
+    pub refusal: Option<ErrorCode>,
 }
