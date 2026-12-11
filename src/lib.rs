@@ -6,4 +6,6 @@ pub mod notification;
 #[cfg(feature = "client")]
 pub mod api;
 
+/// The dates of the DTOs are its `DateTime<Utc>`.
+pub use chrono;
 pub use error_code::ErrorCode;
