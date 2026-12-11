@@ -21,6 +21,10 @@ use crate::ErrorCode;
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingDto, AgeRatingUpdateDto};
 use crate::dto::chapter::{ChapterDto, NewChapterDto, PageSizeDto};
 use crate::dto::feature::Feature;
+use crate::dto::issue::{
+    IssueChapterAutomaticDto, IssueChapterReportedCreateDto, IssueChapterReportedDto, IssueReportedTypeDto,
+    IssueSerieAutomaticDto, IssueSerieReportedCreateDto, IssueSerieReportedDto,
+};
 use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
@@ -457,6 +461,84 @@ impl ManaxApi {
     /// Removes it from every serie, which are rerated.
     pub async fn delete_tag(&self, id: i64) -> Result<(), ApiError> {
         let url = self.url(&format!("api/tags/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// The problems the server found in chapters. `ReadAllIssues` and the `AutomaticIssues` feature.
+    pub async fn automatic_chapter_issues(&self) -> Result<Vec<IssueChapterAutomaticDto>, ApiError> {
+        self.get_json("api/issues/chapters/automatic").await
+    }
+
+    /// The problems the server found in series. `ReadAllIssues` and the `AutomaticIssues` feature.
+    pub async fn automatic_serie_issues(&self) -> Result<Vec<IssueSerieAutomaticDto>, ApiError> {
+        self.get_json("api/issues/series/automatic").await
+    }
+
+    /// The problems users reported on chapters. `ReadAllIssues` and the `ReportedIssues` feature.
+    pub async fn reported_chapter_issues(&self) -> Result<Vec<IssueChapterReportedDto>, ApiError> {
+        self.get_json("api/issues/chapters/reported").await
+    }
+
+    /// The problems users reported on series. `ReadAllIssues` and the `ReportedIssues` feature.
+    pub async fn reported_serie_issues(&self) -> Result<Vec<IssueSerieReportedDto>, ApiError> {
+        self.get_json("api/issues/series/reported").await
+    }
+
+    /// The kinds of problems users can report on chapters.
+    pub async fn reported_chapter_issue_types(&self) -> Result<Vec<IssueReportedTypeDto>, ApiError> {
+        self.get_json("api/issues/chapters/reported/types").await
+    }
+
+    /// The kinds of problems users can report on series.
+    pub async fn reported_serie_issue_types(&self) -> Result<Vec<IssueReportedTypeDto>, ApiError> {
+        self.get_json("api/issues/series/reported/types").await
+    }
+
+    /// Returns the id of the report. Refused with `IssueAlreadyExists` when the caller already reported this problem
+    /// on this chapter, `ChapterDoesNotExist` or `IssueDoesNotExist` (unknown type) with 404.
+    pub async fn report_chapter_issue(&self, issue: &IssueChapterReportedCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/issues/chapters/reported")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(issue).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Returns the id of the report. Refused with `IssueAlreadyExists` when the caller already reported this problem
+    /// on this serie, `SerieDoesNotExist` or `IssueDoesNotExist` (unknown type) with 404.
+    pub async fn report_serie_issue(&self, issue: &IssueSerieReportedCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/issues/series/reported")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(issue).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Closes a reported chapter problem. `DeleteIssues`.
+    pub async fn close_chapter_issue(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/issues/chapters/reported/{id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Closes a reported serie problem. `DeleteIssues`.
+    pub async fn close_serie_issue(&self, id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/issues/series/reported/{id}"))?;
         self.send(&Method::DELETE, &url, |http| {
             http.delete(url.clone()).timeout(CALL_TIMEOUT)
         })
