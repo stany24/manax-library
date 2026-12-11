@@ -11,7 +11,7 @@ pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTim
     parse(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
 }
 
-fn parse(text: &str) -> Result<DateTime<Utc>, chrono::ParseError> {
+pub fn parse(text: &str) -> Result<DateTime<Utc>, chrono::ParseError> {
     match DateTime::parse_from_rfc3339(text) {
         Ok(date) => Ok(date.with_timezone(&Utc)),
         Err(_) => NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f").map(|date| date.and_utc()),

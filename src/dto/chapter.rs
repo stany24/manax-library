@@ -16,6 +16,19 @@ pub struct ChapterDto {
     pub last_modification: DateTime<Utc>,
 }
 
+/// The fields of an upload's form, next to the cbz (zip of the pages) sent as `file`.
+#[derive(Debug, Clone, Default)]
+pub struct NewChapterDto {
+    /// The number of the chapter in its serie, unique in it.
+    pub number: u32,
+    pub serie_id: i64,
+    pub title: Option<String>,
+    /// The dates of a chapter that existed elsewhere (a migration); none, or a later one, is when the server stores
+    /// it. A replacement keeps its creation date unless one is given.
+    pub creation: Option<DateTime<Utc>>,
+    pub last_modification: Option<DateTime<Utc>>,
+}
+
 /// The size of a page image in pixels; 0 when the server could not read it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
