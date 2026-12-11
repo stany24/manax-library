@@ -11,6 +11,7 @@ pub mod read;
 pub mod save_point;
 pub mod search;
 pub mod serie;
+pub mod serie_link;
 pub mod setting;
 pub mod tag;
 pub mod user;
