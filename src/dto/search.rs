@@ -4,6 +4,7 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 use super::serie::Status;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum ReadStatus {
     Unread = 0,
@@ -16,6 +17,7 @@ pub enum ReadStatus {
 /// nothing when empty; an `excluded_` list drops the series having any of its values. The ranks and reads are the
 /// caller's. A missing field takes its default, which filters nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Search {
     pub included_libraries: Vec<i64>,

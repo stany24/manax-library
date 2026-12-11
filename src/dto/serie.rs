@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum Status {
     Ongoing = 0,
@@ -12,6 +13,7 @@ pub enum Status {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum SerieRelationType {
     Prequel = 0,
@@ -22,6 +24,7 @@ pub enum SerieRelationType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SeriePersonDto {
     pub person_id: i64,
@@ -29,6 +32,7 @@ pub struct SeriePersonDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct AlternativeTitleDto {
     /// Ignored in a `SerieUpdateDto`: the titles are replaced.
@@ -39,6 +43,7 @@ pub struct AlternativeTitleDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieRelationDto {
     /// Read as "the related serie is the `relation_type` of this serie": `Sequel` means it comes after.
@@ -47,6 +52,7 @@ pub struct SerieRelationDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieDto {
     pub id: i64,
@@ -75,6 +81,7 @@ pub struct SerieDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieCreateDto {
     /// Not blank.
@@ -84,6 +91,7 @@ pub struct SerieCreateDto {
 /// Tags and persons are replaced too; alternative titles with a blank name are dropped, the others trimmed. Relations
 /// and similar series are only changed while the `RelatedSeries` feature is on; links to unknown series are dropped.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieUpdateDto {
     /// Not blank.

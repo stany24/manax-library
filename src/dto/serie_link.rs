@@ -5,6 +5,7 @@ pub const MAX_DIRECTORY_LENGTH: usize = 255;
 
 /// Which serie the chapters found in a folder of the uploader's disk go to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieLinkDto {
     pub directory: String,
@@ -19,6 +20,7 @@ impl SerieLinkDto {
 
 /// A serie an upload folder could be linked to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieLinkCandidateDto {
     pub serie_id: i64,

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RankDto {
     pub id: i64,
@@ -11,6 +12,7 @@ pub struct RankDto {
 
 /// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct RankCreateDto {
     /// Unique.
@@ -21,6 +23,7 @@ pub struct RankCreateDto {
 
 /// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct RankUpdateDto {
     /// Unique.
@@ -45,6 +48,7 @@ impl RankUpdateDto {
 
 /// What becomes of the series a deleted rank was given to, by any user. Sent by name in the `action` query.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum RankDeletionAction {
     /// Their ranking is dropped.
     #[default]
@@ -68,6 +72,7 @@ impl RankDeletionAction {
 
 /// The rank a user gave a serie.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UserRankDto {
     pub user_id: i64,
@@ -77,6 +82,7 @@ pub struct UserRankDto {
 
 /// Replaces the rank the signed-in user gave the serie, if any.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserRankCreateDto {
     pub serie_id: i64,

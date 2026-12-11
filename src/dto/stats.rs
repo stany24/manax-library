@@ -7,6 +7,7 @@ use super::read::ReadDto;
 
 /// How many series the signed-in user rated with a rank.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RankCountDto {
     pub rank: RankDto,
@@ -18,6 +19,7 @@ pub struct RankCountDto {
 /// The C# DTO also writes `seriesRemaining` and `chaptersRemaining` (computed); here they are methods, and the
 /// fields are ignored when read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UserStatsDto {
     pub series_total: i64,
@@ -45,6 +47,7 @@ impl UserStatsDto {
 ///
 /// The C# DTO also writes `inactiveUsers` (computed); here it is a method.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ServerStatsDto {
     /// Bytes of the files in the save points: what the library takes, not the size of the disks.
