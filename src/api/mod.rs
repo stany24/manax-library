@@ -29,6 +29,7 @@ use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
 use crate::dto::save_point::{SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto, SavePointDto};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
+use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
 use crate::dto::setting::SettingsDataDto;
 use crate::dto::tag::{TagCreateDto, TagDto, TagUpdateDto};
 use crate::dto::user::{
@@ -737,6 +738,37 @@ impl ManaxApi {
     }
 
     /// Refused with `InvalidSettings` when they break a rule of `SettingsDataDto::validate`.
+    pub async fn serie_links(&self) -> Result<Vec<SerieLinkDto>, ApiError> {
+        self.get_json("api/serie-links").await
+    }
+
+    /// Links an upload folder to a serie, or re-points its link. `SerieLinkAlreadyExists` when the folder is linked to
+    /// a serie the user may not see.
+    pub async fn set_serie_link(&self, link: &SerieLinkDto) -> Result<(), ApiError> {
+        self.put_unit("api/serie-links", link).await
+    }
+
+    /// `directory` is a path on the uploader's disk, so it goes in the query.
+    pub async fn delete_serie_link(&self, directory: &str) -> Result<(), ApiError> {
+        self.delete_unit(&with_query("api/serie-links", &[("directory", directory)])?)
+            .await
+    }
+
+    /// Series the folder could be linked to, best first: by its name and, with `first_chapter`, by which series end
+    /// just before it.
+    pub async fn serie_link_candidates(
+        &self,
+        directory: &str,
+        first_chapter: Option<u32>,
+    ) -> Result<Vec<SerieLinkCandidateDto>, ApiError> {
+        let first_chapter = first_chapter.map(|number| number.to_string());
+        let mut query = vec![("directory", directory)];
+        if let Some(number) = &first_chapter {
+            query.push(("firstChapter", number));
+        }
+        self.get_json(&with_query("api/serie-links/candidates", &query)?).await
+    }
+
     pub async fn set_server_settings(&self, settings: &SettingsDataDto) -> Result<(), ApiError> {
         let url = self.url("api/settings")?;
         self.send(&Method::PUT, &url, |http| {
@@ -1105,6 +1137,13 @@ impl ManaxApi {
     fn url(&self, path: &str) -> Result<Url, ApiError> {
         self.base.join(path).map_err(|_| ApiError::InvalidAddress)
     }
+}
+
+/// `path` with the pairs encoded as its query.
+fn with_query(path: &str, pairs: &[(&str, &str)]) -> Result<String, ApiError> {
+    let mut url = Url::parse("http://query.invalid").map_err(|_| ApiError::InvalidAddress)?;
+    url.query_pairs_mut().extend_pairs(pairs);
+    Ok(format!("{path}?{}", url.query().unwrap_or_default()))
 }
 
 /// The server address is left out: the log files are attached to bug reports. The query may name a folder, so it is a
