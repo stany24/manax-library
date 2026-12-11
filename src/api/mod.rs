@@ -19,7 +19,7 @@ pub use error::ApiError;
 
 use crate::ErrorCode;
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingDto, AgeRatingUpdateDto};
-use crate::dto::chapter::{ChapterDto, PageSizeDto};
+use crate::dto::chapter::{ChapterDto, NewChapterDto, PageSizeDto};
 use crate::dto::feature::Feature;
 use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
@@ -594,6 +594,18 @@ impl ManaxApi {
             .await
     }
 
+    /// Queues a new chapter from its cbz: the server converts it later, then sends `ChapterAdded` or
+    /// `ChapterUploadFailed`. `ChapterAlreadyExists` or `ChapterUploadAlreadyQueued` when refused.
+    pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters", chapter, archive).await
+    }
+
+    /// Queues a new file for the chapter of the serie with this number, followed by `ChapterUpdated` or
+    /// `ChapterUploadFailed`. `ChapterDoesNotExist` or `ChapterReplacementAlreadyQueued` when refused.
+    pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters/replacements", chapter, archive).await
+    }
+
     /// Sets the first poster of a serie: `PosterAlreadyExists` when it has one. `InvalidPosterData` for what is not an
     /// image of at most 20 MB. This and the other uploads are retried while the server is busy.
     pub async fn upload_serie_poster(&self, id: i64, image: &[u8], file_name: &str) -> Result<(), ApiError> {
@@ -824,31 +836,58 @@ impl ManaxApi {
         only_when_absent: bool,
     ) -> Result<(), ApiError> {
         let url = self.url(path)?;
+        self.send_form(&Method::PUT, &url, |http| {
+            let part = Part::bytes(image.to_vec()).file_name(file_name.to_owned());
+            let request = http
+                .put(url.clone())
+                .multipart(Form::new().part("file", part))
+                .timeout(UPLOAD_TIMEOUT);
+            match only_when_absent {
+                true => request.header(IF_NONE_MATCH, "*"),
+                false => request,
+            }
+        })
+        .await
+    }
+
+    /// No timeout, as in the C# client: a chapter takes as long as the link needs.
+    async fn post_chapter(&self, path: &str, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+        let url = self.url(path)?;
+        self.send_form(&Method::POST, &url, |http| {
+            let mut form = Form::new()
+                .text("SerieId", chapter.serie_id.to_string())
+                .text("Number", chapter.number.to_string());
+            if let Some(title) = &chapter.title {
+                form = form.text("Title", title.clone());
+            }
+            if let Some(date) = chapter.creation {
+                form = form.text("Creation", date.to_rfc3339());
+            }
+            if let Some(date) = chapter.last_modification {
+                form = form.text("LastModification", date.to_rfc3339());
+            }
+            let part = Part::bytes(archive.to_vec()).file_name("chapter.cbz");
+            http.post(url.clone()).multipart(form.part("file", part))
+        })
+        .await
+    }
+
+    /// Sends a form, again while the server is busy. A form is consumed by its request: built again for each.
+    async fn send_form(
+        &self,
+        method: &Method,
+        url: &Url,
+        request: impl Fn(&Client) -> RequestBuilder,
+    ) -> Result<(), ApiError> {
         let mut retries = 0;
         loop {
-            // A form is consumed by its request: built again for each.
-            let result = self
-                .send_authorized(|http| {
-                    let part = Part::bytes(image.to_vec()).file_name(file_name.to_owned());
-                    let request = http
-                        .put(url.clone())
-                        .multipart(Form::new().part("file", part))
-                        .timeout(UPLOAD_TIMEOUT);
-                    match only_when_absent {
-                        true => request.header(IF_NONE_MATCH, "*"),
-                        false => request,
-                    }
-                })
-                .await;
-            match result {
+            match self.send_authorized(&request).await {
                 Err(error) if error.status() == Some(StatusCode::SERVICE_UNAVAILABLE) && retries < BUSY_RETRIES => {
                     retries += 1;
                     tokio::time::sleep(jittered(self.busy_delay)).await;
                 }
                 result => {
-                    return result
-                        .map(drop)
-                        .inspect_err(|error| log_failure(&Method::PUT, &url, error));
+                    return result.map(drop).inspect_err(|error| log_failure(method, url, error));
                 }
             }
         }
@@ -1281,6 +1320,31 @@ mod tests {
             }
         ));
         assert!(requests.recv().await.unwrap().contains("if-none-match: *"));
+    }
+
+    #[tokio::test]
+    async fn chapters_are_sent_with_their_fields_again_while_the_server_is_busy() {
+        let busy = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 3\r\nConnection: close\r\n\r\n161";
+        let accepted = "HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (address, mut requests) = upload_server(vec![busy, accepted]).await;
+        let mut api = ManaxApi::new(&address).unwrap();
+        api.busy_delay = Duration::from_millis(1);
+        api.set_tokens(tokens("refresh"));
+
+        let chapter = crate::dto::chapter::NewChapterDto {
+            number: 4,
+            serie_id: 7,
+            ..Default::default()
+        };
+        api.upload_chapter(&chapter, b"archive").await.unwrap();
+        for _ in 0..2 {
+            let request = requests.recv().await.unwrap();
+            assert!(request.starts_with("POST /api/chapters "), "{request}");
+            assert!(request.contains("name=\"SerieId\"\r\n\r\n7\r\n"), "{request}");
+            assert!(request.contains("name=\"Number\"\r\n\r\n4\r\n"), "{request}");
+            assert!(!request.contains("Title"), "{request}");
+            assert!(request.contains("\r\n\r\narchive\r\n"), "{request}");
+        }
     }
 }
 

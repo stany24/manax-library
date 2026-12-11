@@ -16,4 +16,4 @@ pub mod tag;
 pub mod user;
 pub mod volume;
 
-pub(crate) mod date;
+pub mod date;
