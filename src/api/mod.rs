@@ -29,6 +29,7 @@ use crate::dto::library::{LibraryCreateDto, LibraryDto, LibraryUpdateDto};
 use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
+use crate::dto::rank::{RankCreateDto, RankDeletionAction, RankDto, RankUpdateDto, UserRankCreateDto, UserRankDto};
 use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
 use crate::dto::save_point::{SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto, SavePointDto};
 use crate::dto::search::Search;
@@ -375,6 +376,62 @@ impl ManaxApi {
         let url = self.url(&format!("api/age-ratings/{id}"))?;
         self.send(&Method::DELETE, &url, |http| {
             http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Every rank. Refused with `FeatureDisabled` while the `Ranks` feature is off.
+    pub async fn ranks(&self) -> Result<Vec<RankDto>, ApiError> {
+        self.get_json("api/ranks").await
+    }
+
+    /// Returns the id of the new rank. Refused with `InvalidRankData` for a blank name, `RankAlreadyExists` when
+    /// another rank has the name or the value.
+    pub async fn create_rank(&self, rank: &RankCreateDto) -> Result<i64, ApiError> {
+        let url = self.url("api/ranks")?;
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(rank).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
+    }
+
+    /// Refused with `RankDoesNotExist`, `InvalidRankData` for a blank name, `RankAlreadyExists` when another rank has
+    /// the name or the value.
+    pub async fn update_rank(&self, id: i64, rank: &RankUpdateDto) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/ranks/{id}"))?;
+        self.send(&Method::PUT, &url, |http| {
+            http.put(url.clone()).json(rank).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// `action` tells what becomes of the series users gave the rank. Refused with `RankDoesNotExist`, and with
+    /// `NoRankToMoveTo` for a move with no rank above or below.
+    pub async fn delete_rank(&self, id: i64, action: RankDeletionAction) -> Result<(), ApiError> {
+        let url = self.url(&with_query(&format!("api/ranks/{id}"), &[("action", action.as_str())])?)?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// The ranks the signed-in user gave series.
+    pub async fn my_ranks(&self) -> Result<Vec<UserRankDto>, ApiError> {
+        self.get_json("api/me/ranks").await
+    }
+
+    /// Replaces the rank the signed-in user gave the serie, if any.
+    pub async fn set_my_rank(&self, rank: &UserRankCreateDto) -> Result<(), ApiError> {
+        let url = self.url("api/me/ranks")?;
+        self.send(&Method::POST, &url, |http| {
+            http.post(url.clone()).json(rank).timeout(CALL_TIMEOUT)
         })
         .await?;
         Ok(())
