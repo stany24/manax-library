@@ -846,6 +846,11 @@ impl ManaxApi {
         self.delete_unit(&format!("api/volumes/{id}")).await
     }
 
+    /// The ids of every chapter the caller may see.
+    pub async fn chapter_ids(&self) -> Result<Vec<i64>, ApiError> {
+        self.get_json("api/chapters").await
+    }
+
     pub async fn chapters(&self, ids: &[i64]) -> Result<Vec<ChapterDto>, ApiError> {
         self.lookup("api/chapters/lookup", ids).await
     }
