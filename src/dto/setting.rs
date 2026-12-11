@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum ImageFormat {
     Jpeg = 0,
@@ -21,6 +22,7 @@ impl ImageFormat {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum ArchiveFormat {
     Cbz = 0,
@@ -37,6 +39,7 @@ impl ArchiveFormat {
 
 /// The server settings. A field left out of the JSON takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct SettingsDataDto {
     /// Wider posters are scaled down to this width, in pixels.

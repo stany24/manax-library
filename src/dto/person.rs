@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PersonDto {
     pub id: i64,
@@ -17,6 +18,7 @@ pub struct PersonDto {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct PersonSerieDto {
     pub serie_id: i64,
@@ -25,6 +27,7 @@ pub struct PersonSerieDto {
 
 /// At least one of the names or the pseudonym is not blank; no other person has the same three.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct PersonCreateDto {
     pub first_name: String,
@@ -41,6 +44,7 @@ impl PersonCreateDto {
 
 /// At least one of the names or the pseudonym is not blank; no other person has the same three.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct PersonUpdateDto {
     pub first_name: String,

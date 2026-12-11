@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::chapter::ChapterDto;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ReadDto {
     pub chapter_id: i64,
@@ -17,6 +18,7 @@ pub struct ReadDto {
 
 /// How far the signed-in user read a chapter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ReadCreateDto {
     pub chapter_id: i64,
@@ -29,6 +31,7 @@ pub struct ReadCreateDto {
 
 /// A serie the user is reading, with the chapter to go on with.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct ContinueReadingDto {
     pub chapter: ChapterDto,

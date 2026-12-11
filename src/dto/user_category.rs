@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// A category the signed-in user made to sort series in, with the series put in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct UserCategoryDto {
     pub id: i64,
@@ -17,6 +18,7 @@ pub const MAX_NAME_LENGTH: usize = 50;
 
 /// A missing name takes the C# default (blank), refused as any other blank one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserCategoryCreateDto {
     /// Not blank, at most 50 characters, unique among the categories of the user.
@@ -25,6 +27,7 @@ pub struct UserCategoryCreateDto {
 
 /// A missing name takes the C# default (blank), refused as any other blank one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserCategoryUpdateDto {
     /// Not blank, at most 50 characters, unique among the categories of the user.

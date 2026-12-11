@@ -16,11 +16,14 @@ tokio = { version = "1.54.1", default-features = false, features = ["sync", "tim
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "rustls-tls-native-roots"], optional = true }
 futures-util = { version = "0.3.34", default-features = false, optional = true }
 tracing = "0.1.44"
+utoipa = { version = "6.0.0", default-features = false, features = ["macros", "chrono"], optional = true }
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "registry"] }
 
 [features]
 default = ["client"]
+# OpenAPI schemas (`utoipa::ToSchema`) on the DTOs, for the server's API document.
+openapi = ["dep:utoipa"]
 # The typed HTTP client of the API; the server only needs the DTOs.
 client = ["dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
 

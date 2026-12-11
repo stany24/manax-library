@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeDto {
     pub id: i64,
@@ -47,6 +48,7 @@ pub mod volume_range {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeCreateDto {
     pub serie_id: i64,
@@ -60,6 +62,7 @@ pub struct VolumeCreateDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeUpdateDto {
     /// The number of the first chapter of the volume, included.
@@ -73,6 +76,7 @@ pub struct VolumeUpdateDto {
 
 /// A `None` field keeps what is stored, so a change made to it elsewhere meanwhile is not undone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct VolumeEditDto {
     pub id: i64,
@@ -89,6 +93,7 @@ pub struct VolumeEditDto {
 /// Changes to the volumes of one serie, applied together or not at all. The range rules are checked on the volumes as
 /// they end up, so volumes can trade ranges.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SerieVolumesEditDto {
     /// Those already deleted are skipped.

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct AgeRatingDto {
     pub id: i64,
@@ -11,6 +12,7 @@ pub struct AgeRatingDto {
 
 /// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct AgeRatingCreateDto {
     /// Not blank.
@@ -21,6 +23,7 @@ pub struct AgeRatingCreateDto {
 
 /// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct AgeRatingUpdateDto {
     /// Not blank.

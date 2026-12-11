@@ -3,12 +3,14 @@ use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum IssueChapterAutomaticType {
     ImageTooSmall = 0,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum IssueSerieAutomaticType {
     PosterCouldNotOpen = 0,
@@ -49,6 +51,7 @@ impl TryFrom<i32> for IssueSerieAutomaticType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueChapterReportedDto {
     pub id: i64,
@@ -61,6 +64,7 @@ pub struct IssueChapterReportedDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueSerieReportedDto {
     pub id: i64,
@@ -73,6 +77,7 @@ pub struct IssueSerieReportedDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueChapterAutomaticDto {
     #[serde(with = "super::date")]
@@ -82,6 +87,7 @@ pub struct IssueChapterAutomaticDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueSerieAutomaticDto {
     #[serde(with = "super::date")]
@@ -92,6 +98,7 @@ pub struct IssueSerieAutomaticDto {
 
 /// A kind of problem users can report, seeded by the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueReportedTypeDto {
     pub id: i64,
@@ -99,6 +106,7 @@ pub struct IssueReportedTypeDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueChapterReportedCreateDto {
     pub chapter_id: i64,
@@ -106,6 +114,7 @@ pub struct IssueChapterReportedCreateDto {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct IssueSerieReportedCreateDto {
     pub serie_id: i64,
