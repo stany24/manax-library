@@ -36,6 +36,7 @@ use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
 use crate::dto::setting::SettingsDataDto;
+use crate::dto::stats::{ServerStatsDto, UserStatsDto};
 use crate::dto::tag::{TagCreateDto, TagDto, TagUpdateDto};
 use crate::dto::user::{
     TokenRefreshRequestDto, UserCreateDto, UserDto, UserLoginDto, UserLoginResultDto, UserPasswordChangeDto,
@@ -883,6 +884,24 @@ impl ManaxApi {
     /// The series the signed-in user is reading, last read first; the server takes `count` from 1 to 100.
     pub async fn continue_reading(&self, count: u32) -> Result<Vec<ContinueReadingDto>, ApiError> {
         self.get_json(&format!("api/me/continue-reading?count={count}")).await
+    }
+
+    /// The reading statistics of the signed-in user.
+    pub async fn my_stats(&self) -> Result<UserStatsDto, ApiError> {
+        self.get_json("api/me/stats").await
+    }
+
+    /// The statistics of the whole server. Measuring the save points walks their files, so the call may take long.
+    pub async fn server_stats(&self) -> Result<ServerStatsDto, ApiError> {
+        let url = self.url("api/stats")?;
+        let response = self
+            .send(&Method::GET, &url, |http| {
+                http.get(url.clone()).timeout(MEASURE_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::GET, &url, error))
     }
 
     /// The volumes of a serie, by first chapter.
