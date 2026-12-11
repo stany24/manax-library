@@ -15,6 +15,7 @@ pub mod serie_link;
 pub mod setting;
 pub mod tag;
 pub mod user;
+pub mod user_category;
 pub mod volume;
 
 pub mod date;
