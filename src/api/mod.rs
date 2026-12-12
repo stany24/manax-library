@@ -168,6 +168,26 @@ impl ManaxApi {
         self.sign_in("api/auth/login", &credentials(username, password)).await
     }
 
+    /// Whether the server has no user yet, without signing in. `None` when it does not tell (the C# server).
+    pub async fn can_claim(&self) -> Result<Option<bool>, ApiError> {
+        let url = self.url("api/auth/claim")?;
+        let result = async {
+            let response = self.http.get(url.clone()).timeout(CALL_TIMEOUT).send().await?;
+            read_json(checked(response).await?).await
+        }
+        .await;
+        match result {
+            Ok(claimable) => Ok(Some(claimable)),
+            // No such route, or a web page in its place.
+            Err(ApiError::Decode(_)) => Ok(None),
+            Err(error) if matches!(error.status().map(|status| status.as_u16()), Some(404 | 405)) => Ok(None),
+            Err(error) => {
+                log_failure(&Method::GET, &url, &error);
+                Err(error)
+            }
+        }
+    }
+
     /// Becomes the owner of a server with no user yet. Refused with `ServerAlreadyClaimed` afterwards.
     pub async fn claim(&self, username: &str, password: &str) -> Result<UserDto, ApiError> {
         self.sign_in("api/auth/claim", &credentials(username, password)).await
