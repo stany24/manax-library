@@ -31,7 +31,10 @@ use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
 use crate::dto::rank::{RankCreateDto, RankDeletionAction, RankDto, RankUpdateDto, UserRankCreateDto, UserRankDto};
 use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
-use crate::dto::save_point::{SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto, SavePointDto};
+use crate::dto::save_point::{
+    DirectoryListingDto, DirectoryRequestDto, SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto,
+    SavePointDto,
+};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
@@ -58,7 +61,7 @@ const LOOKUP_BATCH: usize = 1000;
 /// Rate-limited calls wait for the server's Retry-After this many times, when it is short.
 const RATE_LIMIT_RETRIES: u32 = 3;
 const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(10);
-/// An image is sent whole, then converted before the server answers.
+/// An image is sent whole, then checked before the server answers.
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 /// A server busy with the folder of a serie is asked again this many times, after about `BUSY_DELAY` (the C# client's
 /// policy).
@@ -168,6 +171,26 @@ impl ManaxApi {
         self.sign_in("api/auth/login", &credentials(username, password)).await
     }
 
+    /// Whether the server has no user yet, without signing in. `None` when it does not tell (the C# server).
+    pub async fn can_claim(&self) -> Result<Option<bool>, ApiError> {
+        let url = self.url("api/auth/claim")?;
+        let result = async {
+            let response = self.http.get(url.clone()).timeout(CALL_TIMEOUT).send().await?;
+            read_json(checked(response).await?).await
+        }
+        .await;
+        match result {
+            Ok(claimable) => Ok(Some(claimable)),
+            // No such route, or a web page in its place.
+            Err(ApiError::Decode(_)) => Ok(None),
+            Err(error) if matches!(error.status().map(|status| status.as_u16()), Some(404 | 405)) => Ok(None),
+            Err(error) => {
+                log_failure(&Method::GET, &url, &error);
+                Err(error)
+            }
+        }
+    }
+
     /// Becomes the owner of a server with no user yet. Refused with `ServerAlreadyClaimed` afterwards.
     pub async fn claim(&self, username: &str, password: &str) -> Result<UserDto, ApiError> {
         self.sign_in("api/auth/claim", &credentials(username, password)).await
@@ -212,7 +235,7 @@ impl ManaxApi {
 
     /// The permissions of the signed-in user.
     pub async fn my_permissions(&self) -> Result<Vec<Permission>, ApiError> {
-        self.get_json("api/me/permissions").await
+        Ok(known(self.get_json("api/me/permissions").await?))
     }
 
     /// The ids of every user.
@@ -271,8 +294,9 @@ impl ManaxApi {
         Ok(())
     }
 
+    /// Codes that are no permission here, such as those a C# server still has, are left out.
     pub async fn user_permissions(&self, id: i64) -> Result<Vec<Permission>, ApiError> {
-        self.get_json(&format!("api/users/{id}/permissions")).await
+        Ok(known(self.get_json(&format!("api/users/{id}/permissions")).await?))
     }
 
     /// Replaces the permissions of a user; `WritePermissions` is never given this way.
@@ -306,6 +330,21 @@ impl ManaxApi {
 
     pub async fn save_point(&self, id: i64) -> Result<SavePointDto, ApiError> {
         self.get_json(&format!("api/save-points/{id}")).await
+    }
+
+    /// The folders in a folder of the server (the owner only), an empty path for the root. Refused with
+    /// `SavePointPathDoesNotExist` for one that cannot be read. Not in the C# server.
+    pub async fn directories(&self, path: &str) -> Result<DirectoryListingDto, ApiError> {
+        let url = self.url("api/filesystem")?;
+        let body = DirectoryRequestDto { path: path.to_owned() };
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(&body).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
     }
 
     /// Returns the id of the new save point. Refused with `SavePointPathDoesNotExist`, `SavePointAlreadyExists` or
@@ -807,14 +846,15 @@ impl ManaxApi {
             .await
     }
 
-    /// Queues a new chapter from its cbz: the server converts it later, then sends `ChapterAdded` or
-    /// `ChapterUploadFailed`. `ChapterAlreadyExists` or `ChapterUploadAlreadyQueued` when refused.
+    /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
+    /// `ChapterAlreadyExists` when the serie has this number. The C# server only queues it: it converts it later,
+    /// then sends `ChapterAdded` or `ChapterUploadFailed`.
     pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters", chapter, archive).await
     }
 
-    /// Queues a new file for the chapter of the serie with this number, followed by `ChapterUpdated` or
-    /// `ChapterUploadFailed`. `ChapterDoesNotExist` or `ChapterReplacementAlreadyQueued` when refused.
+    /// Replaces the file of the chapter of the serie with this number. `ChapterDoesNotExist` when there is none,
+    /// `InvalidChapterData` as [`Self::upload_chapter`]. The C# server only queues it.
     pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters/replacements", chapter, archive).await
     }
@@ -1389,6 +1429,11 @@ fn log_failure(method: &Method, url: &Url, error: &ApiError) {
         None => url.path().to_owned(),
     };
     tracing::warn!(%method, path = %LogName::request(request), %error, "call failed");
+}
+
+/// The permissions among the codes, the others (retired, or newer than this library) left out.
+fn known(codes: Vec<i32>) -> Vec<Permission> {
+    codes.into_iter().filter_map(Permission::from_code).collect()
 }
 
 fn credentials(username: &str, password: &str) -> UserLoginDto {
