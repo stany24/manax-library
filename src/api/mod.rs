@@ -235,7 +235,7 @@ impl ManaxApi {
 
     /// The permissions of the signed-in user.
     pub async fn my_permissions(&self) -> Result<Vec<Permission>, ApiError> {
-        self.get_json("api/me/permissions").await
+        Ok(known(self.get_json("api/me/permissions").await?))
     }
 
     /// The ids of every user.
@@ -294,8 +294,9 @@ impl ManaxApi {
         Ok(())
     }
 
+    /// Codes that are no permission here, such as those a C# server still has, are left out.
     pub async fn user_permissions(&self, id: i64) -> Result<Vec<Permission>, ApiError> {
-        self.get_json(&format!("api/users/{id}/permissions")).await
+        Ok(known(self.get_json(&format!("api/users/{id}/permissions")).await?))
     }
 
     /// Replaces the permissions of a user; `WritePermissions` is never given this way.
@@ -1428,6 +1429,11 @@ fn log_failure(method: &Method, url: &Url, error: &ApiError) {
         None => url.path().to_owned(),
     };
     tracing::warn!(%method, path = %LogName::request(request), %error, "call failed");
+}
+
+/// The permissions among the codes, the others (retired, or newer than this library) left out.
+fn known(codes: Vec<i32>) -> Vec<Permission> {
+    codes.into_iter().filter_map(Permission::from_code).collect()
 }
 
 fn credentials(username: &str, password: &str) -> UserLoginDto {

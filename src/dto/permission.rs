@@ -28,8 +28,7 @@ pub enum Permission {
     WriteServerSettings = 62,
     ReadServerStats = 71,
     ReadSelfStats = 72,
-    ReadSavePoints = 81,
-    WriteSavePoints = 82,
+    // 81 and 82, the C# ReadSavePoints and WriteSavePoints, are retired: save points are the owner's alone.
     ReadLibraries = 91,
     WriteLibraries = 92,
     DeleteLibraries = 93,
@@ -80,8 +79,6 @@ impl Permission {
         Permission::WriteServerSettings,
         Permission::ReadServerStats,
         Permission::ReadSelfStats,
-        Permission::ReadSavePoints,
-        Permission::WriteSavePoints,
         Permission::ReadLibraries,
         Permission::WriteLibraries,
         Permission::DeleteLibraries,
@@ -106,6 +103,10 @@ impl Permission {
         Permission::ReadMyCategories,
         Permission::WriteMyCategories,
     ];
+
+    /// The codes of the C# server that are no permission here (ReadSavePoints, WriteSavePoints): a C# server sends
+    /// them, a C# client may send them back.
+    pub const RETIRED: &[i32] = &[81, 82];
 
     pub fn from_code(code: i32) -> Option<Self> {
         Self::ALL.iter().copied().find(|permission| *permission as i32 == code)
