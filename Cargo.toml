@@ -32,3 +32,11 @@ client = ["dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util
 tokio = { version = "1.54.1", features = ["rt", "macros", "net", "io-util"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
 tempfile = "3.27.0"
+# Benchmarks (`cargo bench`), without the HTML reports and their plotting.
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "library"
+harness = false
+# The response cache is part of the client.
+required-features = ["client"]
