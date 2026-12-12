@@ -331,7 +331,7 @@ impl ManaxApi {
         self.get_json(&format!("api/save-points/{id}")).await
     }
 
-    /// The folders in a folder of the server (`WriteSavePoints`), an empty path for the root. Refused with
+    /// The folders in a folder of the server (the owner only), an empty path for the root. Refused with
     /// `SavePointPathDoesNotExist` for one that cannot be read. Not in the C# server.
     pub async fn directories(&self, path: &str) -> Result<DirectoryListingDto, ApiError> {
         let url = self.url("api/filesystem")?;
