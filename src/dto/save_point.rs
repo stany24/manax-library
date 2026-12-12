@@ -45,3 +45,30 @@ pub struct SavePointDeletionPreviewDto {
     #[cfg_attr(feature = "openapi", schema(value_type = Option<i32>))]
     pub refusal: Option<ErrorCode>,
 }
+
+/// The folder of the server to list, to pick a save point. An empty path is the root.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryRequestDto {
+    pub path: String,
+}
+
+/// A folder of the server and the folders in it, hidden ones left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryListingDto {
+    pub path: String,
+    /// None for the root.
+    pub parent: Option<String>,
+    pub directories: Vec<DirectoryDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryDto {
+    pub name: String,
+    pub path: String,
+}

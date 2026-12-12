@@ -31,7 +31,10 @@ use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
 use crate::dto::rank::{RankCreateDto, RankDeletionAction, RankDto, RankUpdateDto, UserRankCreateDto, UserRankDto};
 use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
-use crate::dto::save_point::{SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto, SavePointDto};
+use crate::dto::save_point::{
+    DirectoryListingDto, DirectoryRequestDto, SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto,
+    SavePointDto,
+};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
@@ -326,6 +329,21 @@ impl ManaxApi {
 
     pub async fn save_point(&self, id: i64) -> Result<SavePointDto, ApiError> {
         self.get_json(&format!("api/save-points/{id}")).await
+    }
+
+    /// The folders in a folder of the server (`WriteSavePoints`), an empty path for the root. Refused with
+    /// `SavePointPathDoesNotExist` for one that cannot be read. Not in the C# server.
+    pub async fn directories(&self, path: &str) -> Result<DirectoryListingDto, ApiError> {
+        let url = self.url("api/filesystem")?;
+        let body = DirectoryRequestDto { path: path.to_owned() };
+        let response = self
+            .send(&Method::POST, &url, |http| {
+                http.post(url.clone()).json(&body).timeout(CALL_TIMEOUT)
+            })
+            .await?;
+        read_json(response)
+            .await
+            .inspect_err(|error| log_failure(&Method::POST, &url, error))
     }
 
     /// Returns the id of the new save point. Refused with `SavePointPathDoesNotExist`, `SavePointAlreadyExists` or
