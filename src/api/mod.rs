@@ -58,7 +58,7 @@ const LOOKUP_BATCH: usize = 1000;
 /// Rate-limited calls wait for the server's Retry-After this many times, when it is short.
 const RATE_LIMIT_RETRIES: u32 = 3;
 const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(10);
-/// An image is sent whole, then converted before the server answers.
+/// An image is sent whole, then checked before the server answers.
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 /// A server busy with the folder of a serie is asked again this many times, after about `BUSY_DELAY` (the C# client's
 /// policy).
@@ -807,14 +807,15 @@ impl ManaxApi {
             .await
     }
 
-    /// Queues a new chapter from its cbz: the server converts it later, then sends `ChapterAdded` or
-    /// `ChapterUploadFailed`. `ChapterAlreadyExists` or `ChapterUploadAlreadyQueued` when refused.
+    /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
+    /// `ChapterAlreadyExists` when the serie has this number. The C# server only queues it: it converts it later,
+    /// then sends `ChapterAdded` or `ChapterUploadFailed`.
     pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters", chapter, archive).await
     }
 
-    /// Queues a new file for the chapter of the serie with this number, followed by `ChapterUpdated` or
-    /// `ChapterUploadFailed`. `ChapterDoesNotExist` or `ChapterReplacementAlreadyQueued` when refused.
+    /// Replaces the file of the chapter of the serie with this number. `ChapterDoesNotExist` when there is none,
+    /// `InvalidChapterData` as [`Self::upload_chapter`]. The C# server only queues it.
     pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters/replacements", chapter, archive).await
     }
