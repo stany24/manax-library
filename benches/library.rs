@@ -55,7 +55,7 @@ fn json(criterion: &mut Criterion) {
         bencher.iter(|| serde_json::from_str::<Vec<SerieDto>>(black_box(&text)).unwrap())
     });
 
-    // As the C# server writes them: without an offset, the slower path of the date reader.
+    // Without an offset: the slower path of the date reader.
     let date = "2026-01-02T03:04:05.1234567";
     let chapter = format!(
         r#"{{"id":1,"serieId":2,"number":3,"title":null,"numberOfPages":20,"creation":"{date}","lastModification":"{date}"}}"#

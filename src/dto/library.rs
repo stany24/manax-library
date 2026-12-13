@@ -37,7 +37,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_reads_the_csharp_json() {
+    fn create_reads_the_json() {
         let create: LibraryCreateDto = serde_json::from_str(r#"{"name":"Manga","ageRatingId":3}"#).unwrap();
         assert_eq!(create.name, "Manga");
         assert_eq!(create.age_rating_id, Some(3));

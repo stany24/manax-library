@@ -46,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn read_create_matches_the_csharp_json() {
+    fn read_create_matches_the_json() {
         let read: ReadCreateDto = serde_json::from_value(json!({"chapterId": 3, "page": 7})).unwrap();
         assert_eq!(read.date, None);
         let read: ReadCreateDto =

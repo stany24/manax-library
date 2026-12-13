@@ -69,7 +69,7 @@ impl<'de> Deserialize<'de> for ErrorCode {
     }
 }
 
-// Generated from ManaxLibrary/ErrorCode.cs: the numbers are the wire format, keep them in step with the server. InvalidChapterData is only in Rust.
+// The numbers are the wire format: never change or reuse one.
 error_codes! {
     ChapterDoesNotExist = 1,
     ChapterFileDoesNotExist = 2,

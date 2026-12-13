@@ -13,10 +13,10 @@ pub struct UserCategoryDto {
     pub serie_ids: Vec<i64>,
 }
 
-/// The C# `UserCategoryCreateDto.MaxNameLength`.
+/// The longest name of a category, in characters.
 pub const MAX_NAME_LENGTH: usize = 50;
 
-/// A missing name takes the C# default (blank), refused as any other blank one.
+/// A missing name takes the default (blank), refused as any other blank one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -25,7 +25,7 @@ pub struct UserCategoryCreateDto {
     pub name: String,
 }
 
-/// A missing name takes the C# default (blank), refused as any other blank one.
+/// A missing name takes the default (blank), refused as any other blank one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -39,14 +39,14 @@ fn name_is_valid(name: &str) -> bool {
 }
 
 impl UserCategoryCreateDto {
-    /// The C# `IsValid`: a name that is not blank, at most 50 characters (as sent, before trimming).
+    /// Valid with a name that is not blank, at most 50 characters (as sent, before trimming).
     pub fn is_valid(&self) -> bool {
         name_is_valid(&self.name)
     }
 }
 
 impl UserCategoryUpdateDto {
-    /// The C# `IsValid`: a name that is not blank, at most 50 characters (as sent, before trimming).
+    /// Valid with a name that is not blank, at most 50 characters (as sent, before trimming).
     pub fn is_valid(&self) -> bool {
         name_is_valid(&self.name)
     }
@@ -57,7 +57,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_and_writes_the_csharp_json() {
+    fn reads_and_writes_the_json() {
         let category = UserCategoryDto {
             id: 1,
             name: "Favourites".into(),

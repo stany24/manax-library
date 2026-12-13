@@ -13,8 +13,7 @@ pub struct VolumeDto {
     pub title: String,
 }
 
-/// The rules on a volume's chapter range, checked by the server and followed by the client's form (the C#
-/// `VolumeRange`).
+/// The rules on a volume's chapter range, checked by the server and followed by the client's form.
 pub mod volume_range {
     use crate::ErrorCode;
 
@@ -111,7 +110,7 @@ mod tests {
     use crate::ErrorCode;
 
     #[test]
-    fn ranges_follow_the_csharp_rules() {
+    fn ranges_follow_the_rules() {
         assert!(volume_range::is_valid(3, 3));
         assert!(!volume_range::is_valid(4, 3));
         assert!(volume_range::overlaps((1, 5), (5, 9)));
@@ -127,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_csharp_json() {
+    fn reads_the_json() {
         let edit: SerieVolumesEditDto =
             serde_json::from_str(r#"{"updated":[{"id":3,"title":null,"startIndex":5}],"created":[]}"#).unwrap();
         assert!(edit.deleted.is_empty());

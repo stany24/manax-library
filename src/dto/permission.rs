@@ -1,4 +1,4 @@
-// The numbers are the wire format and the stored values: keep them in step with ManaxLibrary/DTO/User/Permission.cs.
+// The numbers are the wire format and the stored values: never change or reuse one.
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize_repr, Deserialize_repr)]
@@ -28,7 +28,7 @@ pub enum Permission {
     WriteServerSettings = 62,
     ReadServerStats = 71,
     ReadSelfStats = 72,
-    // 81 and 82, the C# ReadSavePoints and WriteSavePoints, are retired: save points are the owner's alone.
+    // 81 and 82, once ReadSavePoints and WriteSavePoints, are retired: save points are the owner's alone.
     ReadLibraries = 91,
     WriteLibraries = 92,
     DeleteLibraries = 93,
@@ -104,8 +104,7 @@ impl Permission {
         Permission::WriteMyCategories,
     ];
 
-    /// The codes of the C# server that are no permission here (ReadSavePoints, WriteSavePoints): a C# server sends
-    /// them, a C# client may send them back.
+    /// The codes that are no permission any more (ReadSavePoints, WriteSavePoints): never reused, dropped when read.
     pub const RETIRED: &[i32] = &[81, 82];
 
     pub fn from_code(code: i32) -> Option<Self> {

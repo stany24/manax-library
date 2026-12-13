@@ -10,7 +10,7 @@ pub struct RankDto {
     pub name: String,
 }
 
-/// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
+/// Missing fields take the defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -21,7 +21,7 @@ pub struct RankCreateDto {
     pub name: String,
 }
 
-/// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
+/// Missing fields take the defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -33,14 +33,14 @@ pub struct RankUpdateDto {
 }
 
 impl RankCreateDto {
-    /// The C# `IsValid`: a name that is not blank.
+    /// Valid with a name that is not blank.
     pub fn is_valid(&self) -> bool {
         !self.name.trim().is_empty()
     }
 }
 
 impl RankUpdateDto {
-    /// The C# `IsValid`: a name that is not blank.
+    /// Valid with a name that is not blank.
     pub fn is_valid(&self) -> bool {
         !self.name.trim().is_empty()
     }
@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_csharp_json_with_its_defaults() {
+    fn reads_the_json_with_its_defaults() {
         let create: RankCreateDto = serde_json::from_str(r#"{"value":10,"name":"A"}"#).unwrap();
         assert_eq!(
             create,
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn user_ranks_use_the_csharp_names() {
+    fn user_ranks_use_the_wire_names() {
         let rank = UserRankDto {
             user_id: 1,
             serie_id: 2,

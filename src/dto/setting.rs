@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn json_matches_the_csharp_server() {
+    fn json_matches_the_server() {
         let json = serde_json::to_value(SettingsDataDto::default()).unwrap();
         assert_eq!(
             json,

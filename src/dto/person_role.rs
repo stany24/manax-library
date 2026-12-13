@@ -41,7 +41,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_csharp_json() {
+    fn reads_the_json() {
         let create: PersonRoleCreateDto = serde_json::from_str(r#"{"name":"author"}"#).unwrap();
         assert!(create.is_valid());
         let update: PersonRoleUpdateDto = serde_json::from_str(r#"{"name":"  "}"#).unwrap();

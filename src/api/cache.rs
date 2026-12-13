@@ -39,7 +39,7 @@ impl ResponseCache for NoCache {
 }
 
 /// One file per URL in `directory`, named by a hash of the URL: the ETag length (u32, little endian), the ETag, then
-/// the body. Same layout as the C# `FileResponseCache`.
+/// the body.
 pub struct FileCache {
     directory: PathBuf,
 }
