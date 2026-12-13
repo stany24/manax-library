@@ -16,8 +16,7 @@ pub struct RankCountDto {
 
 /// The reading statistics of the signed-in user, over the series and chapters they may see.
 ///
-/// The C# DTO also writes `seriesRemaining` and `chaptersRemaining` (computed); here they are methods, and the
-/// fields are ignored when read.
+/// `seriesRemaining` and `chaptersRemaining` are computed: methods, not fields; ignored when read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
@@ -45,7 +44,7 @@ impl UserStatsDto {
 
 /// The statistics of the whole server.
 ///
-/// The C# DTO also writes `inactiveUsers` (computed); here it is a method.
+/// `inactiveUsers` is computed: a method, not a field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
@@ -77,7 +76,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_csharp_json() {
+    fn reads_the_json() {
         let json = r#"{"diskSize":10,"availableDiskSize":5,"series":2,"seriesInLibraries":{"A":1,"No library":1},
             "neverReadSerieIds":[2],"chapters":3,"users":4,"activeUsers":1,"inactiveUsers":3}"#;
         let stats: ServerStatsDto = serde_json::from_str(json).unwrap();

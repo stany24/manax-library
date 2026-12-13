@@ -70,7 +70,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_and_writes_the_csharp_json() {
+    fn reads_and_writes_the_json() {
         let create: PersonCreateDto = serde_json::from_str(r#"{"pseudonym":"ONE"}"#).unwrap();
         assert_eq!(create.first_name, "");
         assert!(create.is_valid());

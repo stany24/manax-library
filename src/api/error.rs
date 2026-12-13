@@ -44,7 +44,7 @@ impl ApiError {
         matches!(self, Self::NotSignedIn) || self.code() == Some(ErrorCode::InvalidToken)
     }
 
-    /// The key naming the failure, like the C# client's `Optional.Error`: an `ErrorCode` name or a kind of failure.
+    /// The key naming the failure: an `ErrorCode` name or a kind of failure.
     pub fn key(&self) -> String {
         match self {
             Self::InvalidAddress => "InvalidAddress".into(),

@@ -10,7 +10,7 @@ pub struct AgeRatingDto {
     pub value: i32,
 }
 
-/// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
+/// Missing fields take the defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -21,7 +21,7 @@ pub struct AgeRatingCreateDto {
     pub value: i32,
 }
 
-/// Missing fields take the C# defaults (blank name, 0), refused or not as any other value.
+/// Missing fields take the defaults (blank name, 0), refused or not as any other value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", default)]
@@ -33,14 +33,14 @@ pub struct AgeRatingUpdateDto {
 }
 
 impl AgeRatingCreateDto {
-    /// The C# `IsValid`: a name that is not blank, a value of at least 0.
+    /// Valid with a name that is not blank, a value of at least 0.
     pub fn is_valid(&self) -> bool {
         is_valid(&self.name, self.value)
     }
 }
 
 impl AgeRatingUpdateDto {
-    /// The C# `IsValid`: a name that is not blank, a value of at least 0.
+    /// Valid with a name that is not blank, a value of at least 0.
     pub fn is_valid(&self) -> bool {
         is_valid(&self.name, self.value)
     }
@@ -55,7 +55,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_csharp_json_with_its_defaults() {
+    fn reads_the_json_with_its_defaults() {
         let create: AgeRatingCreateDto = serde_json::from_str(r#"{"name":"Teen","value":12}"#).unwrap();
         assert_eq!(
             create,
@@ -69,7 +69,7 @@ mod tests {
     }
 
     #[test]
-    fn validity_matches_csharp() {
+    fn validity_matches_the_rules() {
         let valid = |name: &str, value| {
             AgeRatingCreateDto {
                 name: name.into(),

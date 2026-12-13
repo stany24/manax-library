@@ -33,11 +33,10 @@ use crate::dto::tag::TagDto;
 use crate::dto::user::UserDto;
 use crate::dto::volume::VolumeDto;
 
-/// The path of the push channel, the C# hub's.
+/// The path of the push channel.
 pub const PATH: &str = "/notificationHub";
 
-/// The kind of a [`Notification`], named as in `ManaxLibrary/Notifications/NotificationType.cs`. The numbers are the
-/// C# ones; on the wire the name is sent.
+/// The kind of a [`Notification`]. On the wire the name is sent; names and numbers are kept unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(i32)]
 pub enum NotificationType {
@@ -244,18 +243,60 @@ mod tests {
 
     const DATE: &str = "2026-12-09T10:20:30Z";
 
-    /// `NotificationType.cs` as C# has it.
-    const CSHARP: &str = include_str!("../tests/fixtures/NotificationType.cs");
+    /// Every type, with its number: both are the wire format, keep them unchanged.
+    const TYPES: &[(&str, i32)] = &[
+        ("PermissionModified", 0),
+        ("LibraryCreated", 10),
+        ("LibraryDeleted", 11),
+        ("LibraryUpdated", 12),
+        ("SerieCreated", 20),
+        ("SerieUpdated", 21),
+        ("SerieDeleted", 22),
+        ("PosterUpdated", 23),
+        ("BannerUpdated", 24),
+        ("RankCreated", 30),
+        ("RankUpdated", 31),
+        ("RankDeleted", 32),
+        ("ChapterAdded", 40),
+        ("ChapterUpdated", 41),
+        ("ChapterRemoved", 42),
+        ("ChapterUploadFailed", 43),
+        ("UserCreated", 50),
+        ("UserUpdated", 51),
+        ("UserDeleted", 52),
+        ("ReadCreated", 60),
+        ("ReadDeleted", 61),
+        ("ReportedChapterIssueCreated", 70),
+        ("ReportedChapterIssueDeleted", 71),
+        ("ReportedSerieIssueCreated", 72),
+        ("ReportedSerieIssueDeleted", 73),
+        ("AutomaticChapterIssuesChanged", 74),
+        ("AutomaticSerieIssuesChanged", 75),
+        ("TagCreated", 80),
+        ("TagUpdated", 81),
+        ("TagDeleted", 82),
+        ("PersonCreated", 90),
+        ("PersonUpdated", 91),
+        ("PersonDeleted", 92),
+        ("PersonPosterUpdated", 93),
+        ("PersonRoleCreated", 100),
+        ("PersonRoleUpdated", 101),
+        ("PersonRoleDeleted", 102),
+        ("RunningTasks", 110),
+        ("FeatureModified", 111),
+        ("Connected", 112),
+        ("AgeRatingCreated", 121),
+        ("AgeRatingUpdated", 122),
+        ("AgeRatingDeleted", 123),
+        ("SavePointDeletionProgress", 130),
+        ("SavePointDeleted", 131),
+        ("SavePointDeletionFailed", 132),
+        ("VolumeCreated", 140),
+        ("VolumeUpdated", 141),
+        ("VolumeDeleted", 142),
+    ];
 
-    fn csharp_types() -> Vec<(String, i32)> {
-        CSHARP
-            .lines()
-            .filter_map(|line| line.trim().trim_end_matches(',').split_once(" = "))
-            .map(|(name, number)| (name.to_owned(), number.parse().unwrap()))
-            .collect()
-    }
-
-    /// One payload per C# type, as the C# server writes it.
+    /// One payload per type, as the server writes it.
     fn payload(name: &str) -> Value {
         let library = json!({"id": 3, "name": "Manga", "creation": DATE, "ageRatingId": null});
         let serie = json!({
@@ -318,10 +359,9 @@ mod tests {
     }
 
     #[test]
-    fn every_csharp_type_exists_with_its_number() {
-        let types = csharp_types();
-        assert_eq!(types.len(), 49);
-        for (name, number) in types {
+    fn every_type_exists_with_its_number() {
+        assert_eq!(TYPES.len(), 49);
+        for &(name, number) in TYPES {
             let kind: NotificationType = serde_json::from_value(json!(name)).unwrap();
             assert_eq!(kind as i32, number, "{name}");
             assert_eq!(serde_json::to_value(kind).unwrap(), json!(name));
@@ -330,8 +370,8 @@ mod tests {
 
     #[test]
     fn every_envelope_round_trips() {
-        for (name, _) in csharp_types() {
-            let wire = envelope(&name);
+        for &(name, _) in TYPES {
+            let wire = envelope(name);
             let notification: Notification =
                 serde_json::from_value(wire.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(serde_json::to_value(notification.kind()).unwrap(), json!(name));

@@ -24,7 +24,7 @@ pub enum IssueSerieAutomaticType {
 impl TryFrom<i32> for IssueChapterAutomaticType {
     type Error = i32;
 
-    /// The C# number; the unknown one is given back.
+    /// The wire number; the unknown one is given back.
     fn try_from(number: i32) -> Result<Self, i32> {
         match number {
             0 => Ok(Self::ImageTooSmall),
@@ -36,7 +36,7 @@ impl TryFrom<i32> for IssueChapterAutomaticType {
 impl TryFrom<i32> for IssueSerieAutomaticType {
     type Error = i32;
 
-    /// The C# number; the unknown one is given back.
+    /// The wire number; the unknown one is given back.
     fn try_from(number: i32) -> Result<Self, i32> {
         match number {
             0 => Ok(Self::PosterCouldNotOpen),

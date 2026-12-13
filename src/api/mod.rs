@@ -63,8 +63,7 @@ const RATE_LIMIT_RETRIES: u32 = 3;
 const MAX_RATE_LIMIT_WAIT: Duration = Duration::from_secs(10);
 /// An image is sent whole, then checked before the server answers.
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(60);
-/// A server busy with the folder of a serie is asked again this many times, after about `BUSY_DELAY` (the C# client's
-/// policy).
+/// A server busy with the folder of a serie is asked again this many times, after about `BUSY_DELAY`.
 const BUSY_RETRIES: u32 = 20;
 const BUSY_DELAY: Duration = Duration::from_secs(3);
 
@@ -171,7 +170,7 @@ impl ManaxApi {
         self.sign_in("api/auth/login", &credentials(username, password)).await
     }
 
-    /// Whether the server has no user yet, without signing in. `None` when it does not tell (the C# server).
+    /// Whether the server has no user yet, without signing in. `None` when it does not tell.
     pub async fn can_claim(&self) -> Result<Option<bool>, ApiError> {
         let url = self.url("api/auth/claim")?;
         let result = async {
@@ -294,7 +293,7 @@ impl ManaxApi {
         Ok(())
     }
 
-    /// Codes that are no permission here, such as those a C# server still has, are left out.
+    /// Codes that are no permission, such as the retired ones, are left out.
     pub async fn user_permissions(&self, id: i64) -> Result<Vec<Permission>, ApiError> {
         Ok(known(self.get_json(&format!("api/users/{id}/permissions")).await?))
     }
@@ -333,7 +332,7 @@ impl ManaxApi {
     }
 
     /// The folders in a folder of the server (the owner only), an empty path for the root. Refused with
-    /// `SavePointPathDoesNotExist` for one that cannot be read. Not in the C# server.
+    /// `SavePointPathDoesNotExist` for one that cannot be read.
     pub async fn directories(&self, path: &str) -> Result<DirectoryListingDto, ApiError> {
         let url = self.url("api/filesystem")?;
         let body = DirectoryRequestDto { path: path.to_owned() };
@@ -847,14 +846,13 @@ impl ManaxApi {
     }
 
     /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
-    /// `ChapterAlreadyExists` when the serie has this number. The C# server only queues it: it converts it later,
-    /// then sends `ChapterAdded` or `ChapterUploadFailed`.
+    /// `ChapterAlreadyExists` when the serie has this number.
     pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters", chapter, archive).await
     }
 
     /// Replaces the file of the chapter of the serie with this number. `ChapterDoesNotExist` when there is none,
-    /// `InvalidChapterData` as [`Self::upload_chapter`]. The C# server only queues it.
+    /// `InvalidChapterData` as [`Self::upload_chapter`].
     pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         self.post_chapter("api/chapters/replacements", chapter, archive).await
     }
@@ -1157,7 +1155,7 @@ impl ManaxApi {
         .await
     }
 
-    /// No timeout, as in the C# client: a chapter takes as long as the link needs.
+    /// No timeout: a chapter takes as long as the link needs.
     async fn post_chapter(&self, path: &str, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
         let url = self.url(path)?;
         self.send_form(&Method::POST, &url, |http| {

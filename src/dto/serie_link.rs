@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// The longest directory a link can have, in UTF-16 units (the C# `string.Length`).
+/// The longest directory a link can have, in UTF-16 units.
 pub const MAX_DIRECTORY_LENGTH: usize = 255;
 
 /// Which serie the chapters found in a folder of the uploader's disk go to.
@@ -39,7 +39,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_candidate_matches_the_csharp_json() {
+    fn a_candidate_matches_the_json() {
         let candidate = SerieLinkCandidateDto {
             serie_id: 3,
             last_chapter: None,

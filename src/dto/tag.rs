@@ -35,7 +35,7 @@ impl TagCreateDto {
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct TagUpdateDto {
-    /// Sent as in C#; the id of the path is the one updated.
+    /// Sent but ignored: the id of the path is the one updated.
     #[serde(default)]
     pub id: i64,
     /// Not blank, and no other tag's.
@@ -58,7 +58,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_and_writes_the_csharp_json() {
+    fn reads_and_writes_the_json() {
         let create: TagCreateDto = serde_json::from_str(r#"{"name":"Action","colorArgb":-65536}"#).unwrap();
         assert_eq!(create.color_argb, -65536);
         assert!(create.is_valid());
