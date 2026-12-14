@@ -13,6 +13,7 @@ pub mod search;
 pub mod serie;
 pub mod serie_link;
 pub mod setting;
+pub mod source;
 pub mod stats;
 pub mod tag;
 pub mod user;

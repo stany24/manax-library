@@ -152,6 +152,10 @@ error_codes! {
     UserCategoryDoesNotExist = 201,
     InvalidUserCategoryData = 202,
     UserCategoryAlreadyExists = 203,
+    SourcePluginDoesNotExist = 211,
+    InvalidSourcePluginData = 212,
+    SourcePluginAlreadyExists = 213,
+    InvalidSerieSourceLinkData = 214,
 }
 
 #[cfg(test)]
