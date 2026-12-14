@@ -1,0 +1,66 @@
+{
+  "key": "mangadex",
+  "name": "MangaDex",
+  "version": 1,
+  "description": "Descriptions, status, alternative titles, tags, authors and artists, cover and relations from MangaDex.",
+  "hosts": ["api.mangadex.org", "uploads.mangadex.org"],
+  "minIntervalMs": 1000,
+  "search": {
+    "request": {
+      "url": "https://api.mangadex.org/manga?title=${query}&limit=10&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic"
+    },
+    "results": { "path": "data[*]" },
+    "id": { "path": "id" },
+    "title": { "path": "attributes.title.*" },
+    "alternativeTitles": [{ "path": "attributes.altTitles[*].*" }],
+    "year": { "path": "attributes.year" }
+  },
+  "serie": {
+    "request": {
+      "url": "https://api.mangadex.org/manga/${id}?includes[]=author&includes[]=artist&includes[]=cover_art"
+    },
+    "description": { "path": "data.attributes.description.en" },
+    "status": {
+      "path": "data.attributes.status",
+      "map": { "ongoing": "Ongoing", "completed": "Completed", "hiatus": "Hiatus", "cancelled": "Cancelled" },
+      "mapOnly": true
+    },
+    "alternativeTitles": [
+      { "items": { "path": "data.attributes.altTitles[*].*" }, "language": { "path": "@key" } }
+    ],
+    "tags": [{ "path": "data.attributes.tags[*].attributes.name.en" }],
+    "persons": [
+      {
+        "items": { "path": "data.relationships[*]" },
+        "id": { "path": "id" },
+        "name": { "path": "attributes.name" },
+        "role": { "path": "type", "map": { "author": "writer", "artist": "artist" }, "mapOnly": true }
+      }
+    ],
+    "poster": {
+      "path": "data.relationships[?type=cover_art].attributes.fileName",
+      "template": "https://uploads.mangadex.org/covers/${id}/${value}"
+    },
+    "relations": [
+      {
+        "items": { "path": "data.relationships[?type=manga]" },
+        "id": { "path": "id" },
+        "relation": {
+          "path": "related",
+          "map": {
+            "prequel": "Prequel",
+            "sequel": "Sequel",
+            "side_story": "SideStory",
+            "main_story": "MainStory",
+            "spin_off": "SpinOff"
+          },
+          "mapOnly": true
+        }
+      }
+    ]
+  },
+  "person": {
+    "request": { "url": "https://api.mangadex.org/author/${id}" },
+    "description": { "path": "data.attributes.biography.en" }
+  }
+}

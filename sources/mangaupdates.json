@@ -1,0 +1,71 @@
+{
+  "key": "mangaupdates",
+  "name": "MangaUpdates",
+  "version": 1,
+  "description": "Descriptions, status, associated names, genres, authors and artists, cover, related series and recommendations from MangaUpdates.",
+  "hosts": ["api.mangaupdates.com", "cdn.mangaupdates.com"],
+  "minIntervalMs": 3000,
+  "search": {
+    "request": {
+      "method": "POST",
+      "url": "https://api.mangaupdates.com/v1/series/search",
+      "body": { "search": "${query}", "perpage": 10 }
+    },
+    "results": { "path": "results[*]" },
+    "id": { "path": "record.series_id" },
+    "title": { "path": "record.title" },
+    "alternativeTitles": [{ "path": "hit_title" }],
+    "year": { "path": "record.year" }
+  },
+  "serie": {
+    "request": { "url": "https://api.mangaupdates.com/v1/series/${id}" },
+    "description": { "path": "description", "stripHtml": true },
+    "status": {
+      "path": "status",
+      "pattern": "(?i)\\((ongoing|complete|completed|hiatus|cancelled|discontinued)\\b",
+      "map": {
+        "ongoing": "Ongoing",
+        "complete": "Completed",
+        "completed": "Completed",
+        "hiatus": "Hiatus",
+        "cancelled": "Cancelled",
+        "discontinued": "Cancelled"
+      },
+      "mapOnly": true
+    },
+    "alternativeTitles": [{ "items": { "path": "associated[*].title" } }],
+    "tags": [{ "path": "genres[*].genre" }],
+    "persons": [
+      {
+        "items": { "path": "authors[*]" },
+        "id": { "path": "author_id" },
+        "name": { "path": "name" },
+        "role": { "path": "type", "map": { "Author": "writer", "Artist": "artist" }, "mapOnly": true }
+      }
+    ],
+    "poster": { "path": "image.url.original" },
+    "relations": [
+      {
+        "items": { "path": "related_series[*]" },
+        "id": { "path": "related_series_id" },
+        "relation": {
+          "path": "relation_type",
+          "map": {
+            "Prequel": "Prequel",
+            "Sequel": "Sequel",
+            "Side Story": "SideStory",
+            "Main Story": "MainStory",
+            "Spin-Off": "SpinOff"
+          },
+          "mapOnly": true
+        }
+      }
+    ],
+    "similar": [{ "path": "recommendations[*].series_id" }]
+  },
+  "person": {
+    "request": { "url": "https://api.mangaupdates.com/v1/authors/${id}" },
+    "description": { "path": "comments", "stripHtml": true },
+    "poster": { "path": "image.url.original" }
+  }
+}

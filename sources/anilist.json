@@ -1,0 +1,122 @@
+{
+  "key": "anilist",
+  "name": "AniList",
+  "version": 1,
+  "description": "Descriptions, status, titles, genres and tags, staff, cover, banner, relations and recommendations from AniList.",
+  "hosts": ["graphql.anilist.co", "s4.anilist.co"],
+  "minIntervalMs": 2000,
+  "search": {
+    "request": {
+      "method": "POST",
+      "url": "https://graphql.anilist.co",
+      "body": {
+        "query": "query ($search: String) { Page(perPage: 10) { media(search: $search, type: MANGA) { id title { romaji english native } synonyms startDate { year } } } }",
+        "variables": { "search": "${query}" }
+      }
+    },
+    "results": { "path": "data.Page.media[*]" },
+    "id": { "path": "id" },
+    "title": { "path": "title.romaji" },
+    "alternativeTitles": [{ "path": "title.english" }, { "path": "title.native" }, { "path": "synonyms" }],
+    "year": { "path": "startDate.year" }
+  },
+  "serie": {
+    "request": {
+      "method": "POST",
+      "url": "https://graphql.anilist.co",
+      "body": {
+        "query": "query ($id: Int) { Media(id: $id, type: MANGA) { description(asHtml: false) status countryOfOrigin title { romaji english native } synonyms genres tags { name isMediaSpoiler } staff(perPage: 25) { edges { role node { id name { full } } } } coverImage { extraLarge } bannerImage relations { edges { relationType(version: 2) node { id type } } } recommendations(perPage: 25, sort: RATING_DESC) { nodes { mediaRecommendation { id } } } } }",
+        "variables": { "id": "${id:int}" }
+      }
+    },
+    "description": { "path": "data.Media.description", "stripHtml": true },
+    "status": {
+      "path": "data.Media.status",
+      "map": {
+        "RELEASING": "Ongoing",
+        "NOT_YET_RELEASED": "Ongoing",
+        "FINISHED": "Completed",
+        "HIATUS": "Hiatus",
+        "CANCELLED": "Cancelled"
+      },
+      "mapOnly": true
+    },
+    "alternativeTitles": [
+      {
+        "items": { "path": "data.Media.title.romaji" },
+        "language": {
+          "path": "$.data.Media.countryOfOrigin",
+          "map": { "JP": "ja-ro", "KR": "ko-ro", "CN": "zh-ro", "TW": "zh-ro" },
+          "mapOnly": true
+        }
+      },
+      { "items": { "path": "data.Media.title.english" }, "language": { "value": "en" } },
+      {
+        "items": { "path": "data.Media.title.native" },
+        "language": {
+          "path": "$.data.Media.countryOfOrigin",
+          "map": { "JP": "ja", "KR": "ko", "CN": "zh", "TW": "zh" },
+          "mapOnly": true
+        }
+      },
+      { "items": { "path": "data.Media.synonyms[*]" } }
+    ],
+    "tags": [
+      { "path": "data.Media.genres" },
+      { "path": "data.Media.tags[?isMediaSpoiler=false].name" }
+    ],
+    "persons": [
+      {
+        "items": { "path": "data.Media.staff.edges[*]" },
+        "id": { "path": "node.id" },
+        "name": { "path": "node.name.full" },
+        "role": {
+          "path": "role",
+          "pattern": "^([^(]*)",
+          "map": {
+            "Story & Art": "author",
+            "Original Creator": "author",
+            "Original Story": "writer",
+            "Story": "writer",
+            "Art": "artist"
+          },
+          "mapOnly": true
+        }
+      }
+    ],
+    "poster": { "path": "data.Media.coverImage.extraLarge" },
+    "banner": { "path": "data.Media.bannerImage" },
+    "relations": [
+      {
+        "items": { "path": "data.Media.relations.edges[?node.type=MANGA]" },
+        "id": { "path": "node.id" },
+        "relation": {
+          "path": "relationType",
+          "map": {
+            "PREQUEL": "Prequel",
+            "SEQUEL": "Sequel",
+            "SIDE_STORY": "SideStory",
+            "PARENT": "MainStory",
+            "SPIN_OFF": "SpinOff"
+          },
+          "mapOnly": true
+        }
+      }
+    ],
+    "similar": [
+      { "path": "data.Media.recommendations.nodes[*].mediaRecommendation.id" }
+    ]
+  },
+  "person": {
+    "request": {
+      "method": "POST",
+      "url": "https://graphql.anilist.co",
+      "body": {
+        "query": "query ($id: Int) { Staff(id: $id) { description(asHtml: true) image { large } } }",
+        "variables": { "id": "${id:int}" }
+      }
+    },
+    "description": { "path": "data.Staff.description", "stripHtml": true },
+    "poster": { "path": "data.Staff.image.large" }
+  }
+}
