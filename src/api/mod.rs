@@ -478,6 +478,17 @@ impl ManaxApi {
         Ok(())
     }
 
+    /// Drops the rank the signed-in user gave the serie; nothing to drop is no error. Refused with
+    /// `SerieDoesNotExist` for an unknown or hidden serie.
+    pub async fn remove_my_rank(&self, serie_id: i64) -> Result<(), ApiError> {
+        let url = self.url(&format!("api/me/ranks/{serie_id}"))?;
+        self.send(&Method::DELETE, &url, |http| {
+            http.delete(url.clone()).timeout(CALL_TIMEOUT)
+        })
+        .await?;
+        Ok(())
+    }
+
     /// The categories of the signed-in user in their order, each with its series in the order they were added.
     pub async fn my_categories(&self) -> Result<Vec<UserCategoryDto>, ApiError> {
         self.get_json("api/me/categories").await
