@@ -39,11 +39,34 @@ pub struct ContinueReadingDto {
     pub read: Option<ReadDto>,
 }
 
+/// How far the signed-in user is in a serie they started: its chapters, and how many of them they finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct SerieProgressDto {
+    pub serie_id: i64,
+    pub chapters: u32,
+    pub finished: u32,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn serie_progress_matches_the_json() {
+        let progress = SerieProgressDto {
+            serie_id: 4,
+            chapters: 12,
+            finished: 9,
+        };
+        assert_eq!(
+            serde_json::to_value(progress).unwrap(),
+            json!({"serieId": 4, "chapters": 12, "finished": 9})
+        );
+    }
 
     #[test]
     fn read_create_matches_the_json() {
