@@ -1,0 +1,58 @@
+use crate::dto::chapter::{ChapterDto, NewChapterDto, PageSizeDto};
+
+use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi};
+
+impl ManaxApi {
+    /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
+    /// `ChapterAlreadyExists` when the serie has this number.
+    pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters", chapter, archive).await
+    }
+
+    /// Replaces the file of the chapter of the serie with this number. `ChapterDoesNotExist` when there is none,
+    /// `InvalidChapterData` as [`Self::upload_chapter`].
+    pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters/replacements", chapter, archive).await
+    }
+
+    /// The ids of the chapters of a serie, by number.
+    pub async fn serie_chapter_ids(&self, serie_id: i64) -> Result<Vec<i64>, ApiError> {
+        self.get_json(&format!("api/series/{serie_id}/chapters")).await
+    }
+
+    /// The numbers of the chapters of a serie, in order.
+    pub async fn serie_chapter_numbers(&self, serie_id: i64) -> Result<Vec<u32>, ApiError> {
+        self.get_json(&format!("api/series/{serie_id}/chapter-numbers")).await
+    }
+
+    /// The ids of every chapter the caller may see.
+    pub async fn chapter_ids(&self) -> Result<Vec<i64>, ApiError> {
+        self.get_json("api/chapters").await
+    }
+
+    pub async fn chapters(&self, ids: &[i64]) -> Result<Vec<ChapterDto>, ApiError> {
+        self.lookup("api/chapters/lookup", ids).await
+    }
+
+    /// The size of every page, in page order, so a reader can lay a chapter out before any image arrives.
+    pub async fn chapter_page_sizes(&self, chapter_id: i64) -> Result<Vec<PageSizeDto>, ApiError> {
+        self.get_json(&format!("api/chapters/{chapter_id}/page-sizes")).await
+    }
+
+    /// The encoded image of a page, numbered from 0.
+    pub async fn chapter_page(&self, chapter_id: i64, number: u32) -> Result<Vec<u8>, ApiError> {
+        self.get_bytes(&format!("api/chapters/{chapter_id}/pages/{number}"))
+            .await
+    }
+
+    /// The cbz of a chapter, whole.
+    pub async fn chapter_archive(&self, chapter_id: i64) -> Result<Vec<u8>, ApiError> {
+        self.get_bytes_within(&format!("api/chapters/{chapter_id}/archive"), ARCHIVE_TIMEOUT)
+            .await
+    }
+
+    /// Deletes the chapter and its file. `ServerBusy` while the folder of its serie is in use.
+    pub async fn delete_chapter(&self, chapter_id: i64) -> Result<(), ApiError> {
+        self.delete_unit(&format!("api/chapters/{chapter_id}")).await
+    }
+}
