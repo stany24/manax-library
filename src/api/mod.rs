@@ -30,7 +30,7 @@ use crate::dto::permission::Permission;
 use crate::dto::person::{PersonCreateDto, PersonDto, PersonUpdateDto};
 use crate::dto::person_role::{PersonRoleCreateDto, PersonRoleDto, PersonRoleUpdateDto};
 use crate::dto::rank::{RankCreateDto, RankDeletionAction, RankDto, RankUpdateDto, UserRankCreateDto, UserRankDto};
-use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto};
+use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto, SerieProgressDto};
 use crate::dto::save_point::{
     DirectoryListingDto, DirectoryRequestDto, SavePointCreateDto, SavePointDeletionDto, SavePointDeletionPreviewDto,
     SavePointDto,
@@ -964,6 +964,11 @@ impl ManaxApi {
     /// The series the signed-in user is reading, last read first; the server takes `count` from 1 to 100.
     pub async fn continue_reading(&self, count: u32) -> Result<Vec<ContinueReadingDto>, ApiError> {
         self.get_json(&format!("api/me/continue-reading?count={count}")).await
+    }
+
+    /// How far the signed-in user is in each serie they started.
+    pub async fn my_progress(&self) -> Result<Vec<SerieProgressDto>, ApiError> {
+        self.get_json("api/me/progress").await
     }
 
     /// The reading statistics of the signed-in user.
