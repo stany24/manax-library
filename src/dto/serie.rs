@@ -56,6 +56,7 @@ pub struct SerieRelationDto {
 #[serde(rename_all = "camelCase")]
 pub struct SerieDto {
     pub id: i64,
+    /// Empty while the `Persons` feature is off.
     #[serde(default)]
     pub persons: Vec<SeriePersonDto>,
     #[serde(default)]
@@ -88,8 +89,9 @@ pub struct SerieCreateDto {
     pub title: String,
 }
 
-/// Tags and persons are replaced too; alternative titles with a blank name are dropped, the others trimmed. Relations
-/// and similar series are only changed while the `RelatedSeries` feature is on; links to unknown series are dropped.
+/// Tags and persons are replaced too; alternative titles with a blank name are dropped, the others trimmed. Persons are
+/// only changed while the `Persons` feature is on, relations and similar series while the `RelatedSeries` feature is on;
+/// links to unknown series are dropped.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
