@@ -1,6 +1,8 @@
 mod cache;
 mod error;
 mod notifications;
+#[cfg(test)]
+mod request_tests;
 
 use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, RwLock};
