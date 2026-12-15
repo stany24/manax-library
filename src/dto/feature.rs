@@ -10,6 +10,16 @@ pub enum FeatureType {
     ReportedIssues = 2,
     AgeRating = 3,
     RelatedSeries = 4,
+    /// Persons, person roles and the credits of series.
+    Persons = 5,
+    /// Volumes of series.
+    Volumes = 6,
+    /// The categories each user sorts series in.
+    UserCategories = 7,
+    /// Banners of series.
+    Banners = 8,
+    /// Source plugins and the source entries series were matched to.
+    SourcePlugins = 9,
 }
 
 impl FeatureType {
@@ -19,6 +29,11 @@ impl FeatureType {
         FeatureType::ReportedIssues,
         FeatureType::AgeRating,
         FeatureType::RelatedSeries,
+        FeatureType::Persons,
+        FeatureType::Volumes,
+        FeatureType::UserCategories,
+        FeatureType::Banners,
+        FeatureType::SourcePlugins,
     ];
 
     pub fn from_code(code: i32) -> Option<Self> {
@@ -43,7 +58,7 @@ mod tests {
         for (code, feature) in FeatureType::ALL.iter().enumerate() {
             assert_eq!(FeatureType::from_code(code as i32), Some(*feature));
         }
-        assert_eq!(FeatureType::from_code(5), None);
+        assert_eq!(FeatureType::from_code(10), None);
         assert_eq!(FeatureType::from_code(-1), None);
     }
 
