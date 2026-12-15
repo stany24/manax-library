@@ -1425,10 +1425,17 @@ impl ManaxApi {
         .await;
         match result {
             Ok(result) => {
-                self.set_tokens(Some(Tokens {
-                    access: result.access_token,
-                    refresh: result.refresh_token,
-                }));
+                // Signed out or in again meanwhile: the session refreshed is no longer this one's.
+                let mut session = self.session.write().unwrap();
+                if session.generation == generation {
+                    self.replace_tokens(
+                        &mut session,
+                        Some(Tokens {
+                            access: result.access_token,
+                            refresh: result.refresh_token,
+                        }),
+                    );
+                }
                 Ok(())
             }
             Err(error) => {
