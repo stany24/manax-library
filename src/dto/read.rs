@@ -45,6 +45,12 @@ pub struct ReadCreateDto {
     /// When the chapter was read, for a read made elsewhere (a migration); `None` (or a later date) is now.
     #[serde(with = "super::date::option", default)]
     pub date: Option<DateTime<Utc>>,
+    /// Seconds spent reading since the last report, added to the history.
+    #[serde(default)]
+    pub seconds: u32,
+    /// The chapter was marked or imported, not read: the history is left alone.
+    #[serde(default)]
+    pub mark: bool,
 }
 
 /// A serie the user is reading, with the chapter to go on with.
@@ -109,12 +115,14 @@ mod tests {
     #[test]
     fn read_create_matches_the_json() {
         let read: ReadCreateDto = serde_json::from_value(json!({"chapterId": 3, "page": 7})).unwrap();
-        assert_eq!(read.date, None);
-        let read: ReadCreateDto =
-            serde_json::from_value(json!({"chapterId": 3, "page": 7, "date": "2026-12-09T10:20:30"})).unwrap();
+        assert_eq!((read.date, read.seconds, read.mark), (None, 0, false));
+        let read: ReadCreateDto = serde_json::from_value(
+            json!({"chapterId": 3, "page": 7, "date": "2026-12-09T10:20:30", "seconds": 90, "mark": true}),
+        )
+        .unwrap();
         assert_eq!(
             serde_json::to_value(&read).unwrap(),
-            json!({"chapterId": 3, "page": 7, "date": "2026-12-09T10:20:30Z"})
+            json!({"chapterId": 3, "page": 7, "date": "2026-12-09T10:20:30Z", "seconds": 90, "mark": true})
         );
     }
 }

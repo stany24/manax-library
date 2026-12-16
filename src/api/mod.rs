@@ -4,6 +4,7 @@ mod cache;
 mod categories;
 mod chapters;
 mod error;
+mod history;
 mod issues;
 mod libraries;
 mod notifications;
