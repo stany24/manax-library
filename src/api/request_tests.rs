@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 
 use super::{ManaxApi, Tokens};
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingUpdateDto};
+use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
 use crate::dto::library::{LibraryCreateDto, LibraryUpdateDto};
@@ -76,6 +77,10 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
             let answer = match path.as_str() {
                 "/api/series/search" => "[7]",
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
+                "/api/backup/settings" => "null",
+                "/api/backup/status" => {
+                    r#"{"reachable":false,"lastCompleteCopy":null,"pendingChanges":0,"lastError":null}"#
+                }
                 _ => "7",
             };
             sender
@@ -325,4 +330,27 @@ async fn deletions_send_no_body() {
     check!(api.close_chapter_issue(5), "/api/issues/chapters/reported/5");
     check!(api.close_serie_issue(5), "/api/issues/series/reported/5");
     check!(api.delete_serie(5), "/api/series/5");
+}
+
+#[tokio::test]
+async fn the_backup_calls() {
+    let (api, mut requests) = recording_server().await;
+    let path = "/api/backup/settings";
+    assert_eq!(api.backup_settings().await.unwrap(), None);
+    assert_eq!(requests.recv().await.unwrap(), sent("GET", path, NO_BODY));
+    let update = BackupSettingsUpdateDto {
+        address: "nas.lan:8443".into(),
+        key: None,
+        fingerprint: "ab".into(),
+        retention_days: 30,
+    };
+    api.set_backup_settings(&update).await.unwrap();
+    assert_eq!(requests.recv().await.unwrap(), sent("PUT", path, Some(&update)));
+    api.remove_backup_settings().await.unwrap();
+    assert_eq!(requests.recv().await.unwrap(), sent("DELETE", path, NO_BODY));
+    assert_eq!(api.backup_status().await.unwrap(), BackupStatusDto::default());
+    assert_eq!(
+        requests.recv().await.unwrap(),
+        sent("GET", "/api/backup/status", NO_BODY)
+    );
 }

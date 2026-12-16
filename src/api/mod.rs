@@ -1,4 +1,5 @@
 mod auth;
+mod backup;
 mod cache;
 mod categories;
 mod chapters;

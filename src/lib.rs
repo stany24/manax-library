@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod dto;
 pub mod error_code;
 pub mod json_path;
