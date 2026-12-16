@@ -8,12 +8,30 @@ use super::chapter::ChapterDto;
 #[serde(rename_all = "camelCase")]
 pub struct ReadDto {
     pub chapter_id: i64,
-    /// The last page reached, from 0: the chapter is finished at its number of pages minus 1.
+    /// The last page reached, from 0; [`is_finished`] tells whether it finishes the chapter.
     pub page: u32,
     /// When it was reached.
     #[serde(with = "super::date")]
     pub date: DateTime<Utc>,
     pub user_id: i64,
+}
+
+impl ReadDto {
+    /// Whether this read finishes its chapter of `number_of_pages` pages ([`is_finished`]).
+    pub fn finishes(&self, number_of_pages: u32) -> bool {
+        is_finished(self.page, number_of_pages)
+    }
+}
+
+/// The last page of a chapter, from 0. The reader records the page shown at the top, 0-based, so this is how a
+/// finished chapter looks.
+pub fn last_page(number_of_pages: u32) -> u32 {
+    number_of_pages.saturating_sub(1)
+}
+
+/// Whether reaching `page` (from 0) finishes a chapter of `number_of_pages` pages; any page finishes an empty one.
+pub fn is_finished(page: u32, number_of_pages: u32) -> bool {
+    page >= last_page(number_of_pages)
 }
 
 /// How far the signed-in user read a chapter.
@@ -54,6 +72,26 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn finished_from_the_last_page() {
+        assert_eq!(last_page(0), 0);
+        assert!(is_finished(0, 0));
+        assert!(is_finished(5, 0));
+        assert!(is_finished(0, 1));
+        assert!(!is_finished(8, 10));
+        assert!(is_finished(9, 10));
+        assert!(is_finished(12, 10));
+
+        let read = ReadDto {
+            chapter_id: 3,
+            page: 9,
+            date: DateTime::UNIX_EPOCH,
+            user_id: 1,
+        };
+        assert!(read.finishes(10));
+        assert!(!read.finishes(11));
+    }
 
     #[test]
     fn serie_progress_matches_the_json() {
