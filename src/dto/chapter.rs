@@ -39,13 +39,3 @@ pub struct PageSizeDto {
     pub width: u32,
     pub height: u32,
 }
-
-/// An upload the server accepted but could not turn into a chapter, told to its uploader only.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[serde(rename_all = "camelCase")]
-pub struct ChapterUploadFailedDto {
-    pub serie_id: i64,
-    pub serie_title: String,
-    pub number: u32,
-}

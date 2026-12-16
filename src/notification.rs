@@ -11,12 +11,10 @@
 //! Events pushed while a client is not connected are lost. The server sends [`Notification::Connected`] first on every
 //! connection, the first one and each reconnection alike: on it, a client reloads whatever it shows.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
 use crate::dto::age_rating::AgeRatingDto;
-use crate::dto::chapter::{ChapterDto, ChapterUploadFailedDto};
+use crate::dto::chapter::ChapterDto;
 use crate::dto::feature::Feature;
 use crate::dto::issue::{
     IssueChapterAutomaticType, IssueChapterReportedDto, IssueSerieAutomaticType, IssueSerieReportedDto,
@@ -59,7 +57,6 @@ pub enum NotificationType {
     ChapterAdded = 40,
     ChapterUpdated = 41,
     ChapterRemoved = 42,
-    ChapterUploadFailed = 43,
 
     UserCreated = 50,
     UserUpdated = 51,
@@ -88,7 +85,6 @@ pub enum NotificationType {
     PersonRoleUpdated = 101,
     PersonRoleDeleted = 102,
 
-    RunningTasks = 110,
     FeatureModified = 111,
     Connected = 112,
 
@@ -103,6 +99,11 @@ pub enum NotificationType {
     VolumeCreated = 140,
     VolumeUpdated = 141,
     VolumeDeleted = 142,
+}
+
+impl NotificationType {
+    /// The numbers of events that exist no more (ChapterUploadFailed, RunningTasks): never reused.
+    pub const RETIRED: &[i32] = &[43, 110];
 }
 
 /// One event with its payload. Deleted, removed and poster events carry the id only.
@@ -129,7 +130,6 @@ pub enum Notification {
     ChapterAdded(ChapterDto),
     ChapterUpdated(ChapterDto),
     ChapterRemoved(i64),
-    ChapterUploadFailed(ChapterUploadFailedDto),
 
     UserCreated(UserDto),
     UserUpdated(UserDto),
@@ -159,8 +159,6 @@ pub enum Notification {
     PersonRoleUpdated(PersonRoleDto),
     PersonRoleDeleted(i64),
 
-    /// The number of queued tasks by task name.
-    RunningTasks(BTreeMap<String, i32>),
     FeatureModified(Feature),
     /// First on every connection: the client resyncs, as what was pushed while it was disconnected is lost.
     Connected,
@@ -197,7 +195,6 @@ impl Notification {
             Self::ChapterAdded(_) => T::ChapterAdded,
             Self::ChapterUpdated(_) => T::ChapterUpdated,
             Self::ChapterRemoved(_) => T::ChapterRemoved,
-            Self::ChapterUploadFailed(_) => T::ChapterUploadFailed,
             Self::UserCreated(_) => T::UserCreated,
             Self::UserUpdated(_) => T::UserUpdated,
             Self::UserDeleted(_) => T::UserDeleted,
@@ -219,7 +216,6 @@ impl Notification {
             Self::PersonRoleCreated(_) => T::PersonRoleCreated,
             Self::PersonRoleUpdated(_) => T::PersonRoleUpdated,
             Self::PersonRoleDeleted(_) => T::PersonRoleDeleted,
-            Self::RunningTasks(_) => T::RunningTasks,
             Self::FeatureModified(_) => T::FeatureModified,
             Self::Connected => T::Connected,
             Self::AgeRatingCreated(_) => T::AgeRatingCreated,
@@ -260,7 +256,6 @@ mod tests {
         ("ChapterAdded", 40),
         ("ChapterUpdated", 41),
         ("ChapterRemoved", 42),
-        ("ChapterUploadFailed", 43),
         ("UserCreated", 50),
         ("UserUpdated", 51),
         ("UserDeleted", 52),
@@ -282,7 +277,6 @@ mod tests {
         ("PersonRoleCreated", 100),
         ("PersonRoleUpdated", 101),
         ("PersonRoleDeleted", 102),
-        ("RunningTasks", 110),
         ("FeatureModified", 111),
         ("Connected", 112),
         ("AgeRatingCreated", 121),
@@ -327,7 +321,6 @@ mod tests {
             "SerieCreated" | "SerieUpdated" => serie,
             "RankCreated" | "RankUpdated" => rank,
             "ChapterAdded" | "ChapterUpdated" => chapter,
-            "ChapterUploadFailed" => json!({"serieId": 7, "serieTitle": "T", "number": 4}),
             "UserCreated" | "UserUpdated" => user,
             "ReadCreated" => json!({"chapterId": 9, "page": 19, "date": DATE, "userId": 2}),
             "ReportedChapterIssueCreated" => {
@@ -341,7 +334,6 @@ mod tests {
             "TagCreated" | "TagUpdated" => tag,
             "PersonCreated" | "PersonUpdated" => person,
             "PersonRoleCreated" | "PersonRoleUpdated" => json!({"id": 2, "name": "Author"}),
-            "RunningTasks" => json!({"Scan": 2, "Thumbnails": 1}),
             "FeatureModified" => json!({"key": 3, "value": true}),
             "Connected" => Value::Null,
             "AgeRatingCreated" | "AgeRatingUpdated" => age_rating,
@@ -360,11 +352,18 @@ mod tests {
 
     #[test]
     fn every_type_exists_with_its_number() {
-        assert_eq!(TYPES.len(), 49);
+        assert_eq!(TYPES.len(), 47);
         for &(name, number) in TYPES {
             let kind: NotificationType = serde_json::from_value(json!(name)).unwrap();
             assert_eq!(kind as i32, number, "{name}");
             assert_eq!(serde_json::to_value(kind).unwrap(), json!(name));
+        }
+    }
+
+    #[test]
+    fn no_retired_number_is_reused() {
+        for &(name, number) in TYPES {
+            assert!(!NotificationType::RETIRED.contains(&number), "{name}");
         }
     }
 
