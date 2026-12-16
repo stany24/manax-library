@@ -3,6 +3,7 @@ pub mod age_rating;
 pub mod backup;
 pub mod chapter;
 pub mod feature;
+pub mod history;
 pub mod issue;
 pub mod library;
 pub mod permission;

@@ -76,6 +76,7 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
             let body = &request[head_end..head_end + length];
             let answer = match path.as_str() {
                 "/api/series/search" => "[7]",
+                path if path.starts_with("/api/me/history?") => "[]",
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
                 "/api/backup/settings" => "null",
                 "/api/backup/status" => {
@@ -323,6 +324,8 @@ async fn deletions_send_no_body() {
         &format!("/api/ranks/5?action={}", RankDeletionAction::default().as_str())
     );
     check!(api.remove_my_rank(5), "/api/me/ranks/5");
+    check!(api.remove_from_history(5), "/api/me/history/5");
+    check!(api.clear_history(), "/api/me/history");
     check!(api.delete_category(5), "/api/me/categories/5");
     check!(api.remove_serie_from_category(5, 6), "/api/me/categories/5/series/6");
     check!(api.delete_library(5), "/api/libraries/5");
@@ -330,6 +333,20 @@ async fn deletions_send_no_body() {
     check!(api.close_chapter_issue(5), "/api/issues/chapters/reported/5");
     check!(api.close_serie_issue(5), "/api/issues/series/reported/5");
     check!(api.delete_serie(5), "/api/series/5");
+}
+
+#[tokio::test]
+async fn the_history_pages_by_date() {
+    let (api, mut requests) = recording_server().await;
+    assert!(api.history(20, None).await.unwrap().is_empty());
+    assert_eq!(
+        requests.recv().await.unwrap(),
+        sent("GET", "/api/me/history?count=20", NO_BODY)
+    );
+    let before = "2026-12-09T10:20:30.123456789Z".parse().unwrap();
+    assert!(api.history(20, Some(before)).await.unwrap().is_empty());
+    let path = "/api/me/history?count=20&before=2026-12-09T10:20:30.123456789Z";
+    assert_eq!(requests.recv().await.unwrap(), sent("GET", path, NO_BODY));
 }
 
 #[tokio::test]
