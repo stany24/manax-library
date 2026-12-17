@@ -76,3 +76,42 @@ impl From<reqwest::Error> for ApiError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_body_names_its_code() {
+        let code = ErrorCode::InvalidToken;
+        let error = ApiError::from_body(StatusCode::UNAUTHORIZED, code.code().to_string());
+        assert_eq!(error.code(), Some(code));
+        assert_eq!(error.status(), Some(StatusCode::UNAUTHORIZED));
+        assert_eq!(error.key(), code.name());
+        assert!(error.is_authentication_lost());
+    }
+
+    #[test]
+    fn another_body_keeps_the_status_alone() {
+        let error = ApiError::from_body(StatusCode::BAD_GATEWAY, "<html>proxy</html>".into());
+        assert_eq!(error.code(), None);
+        assert_eq!(error.status(), Some(StatusCode::BAD_GATEWAY));
+        assert_eq!(error.key(), "502");
+        assert!(!error.is_authentication_lost());
+    }
+
+    #[test]
+    fn failures_without_an_answer_have_their_own_keys() {
+        for (error, key, lost) in [
+            (ApiError::InvalidAddress, "InvalidAddress", false),
+            (ApiError::NotSignedIn, "NotSignedIn", true),
+            (ApiError::Timeout, "Timeout", false),
+            (ApiError::Unreachable, "Unreachable", false),
+            (ApiError::Decode("eof".into()), "Decode", false),
+        ] {
+            assert_eq!(error.key(), key);
+            assert_eq!(error.status(), None, "{key}");
+            assert_eq!(error.is_authentication_lost(), lost, "{key}");
+        }
+    }
+}
