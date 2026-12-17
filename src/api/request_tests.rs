@@ -14,6 +14,7 @@ use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
 use crate::dto::library::{LibraryCreateDto, LibraryUpdateDto};
+use crate::dto::limits::ServerLimitsDto;
 use crate::dto::permission::Permission;
 use crate::dto::person::PersonCreateDto;
 use crate::dto::person_role::PersonRoleCreateDto;
@@ -296,6 +297,7 @@ async fn updates_put_the_body() {
         min_chapter_width: 4,
         max_description_length: 5,
         min_description_length: 6,
+        max_banner_width: 10,
         image_quality: 7,
         poster_quality: 8,
         poster_format: ImageFormat::Webp,
@@ -305,6 +307,8 @@ async fn updates_put_the_body() {
         archive_format: ArchiveFormat::Cbz,
     };
     check!(api.set_server_settings(&settings), "/api/settings", &settings);
+    let limits = ServerLimitsDto::default();
+    check!(api.set_server_limits(&limits), "/api/limits", &limits);
 }
 
 #[tokio::test]

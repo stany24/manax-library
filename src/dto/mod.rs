@@ -6,6 +6,7 @@ pub mod feature;
 pub mod history;
 pub mod issue;
 pub mod library;
+pub mod limits;
 pub mod permission;
 pub mod person;
 pub mod person_role;
