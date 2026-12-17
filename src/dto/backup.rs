@@ -68,6 +68,10 @@ pub enum BackupError {
 #[serde(rename_all = "camelCase")]
 pub struct BackupStatusDto {
     pub reachable: bool,
+    /// Since when the copy has failed to reach or work with the backup server, none while reachable. Forgotten when
+    /// the main server restarts.
+    #[serde(with = "super::date::option")]
+    pub unreachable_since: Option<DateTime<Utc>>,
     /// When the backup server last held everything, none if never.
     #[serde(with = "super::date::option")]
     pub last_complete_copy: Option<DateTime<Utc>>,
@@ -114,11 +118,12 @@ mod tests {
     fn the_status_json() {
         let status = BackupStatusDto {
             reachable: true,
+            unreachable_since: None,
             last_complete_copy: Some(crate::dto::date::parse("2026-12-16T10:20:30Z").unwrap()),
             pending_changes: 2,
             last_error: Some(BackupError::SavePointMissing),
         };
-        let expected = json!({"reachable": true, "lastCompleteCopy": "2026-12-16T10:20:30Z", "pendingChanges": 2,
+        let expected = json!({"reachable": true, "unreachableSince": null, "lastCompleteCopy": "2026-12-16T10:20:30Z", "pendingChanges": 2,
             "lastError": 5});
         assert_eq!(serde_json::to_value(&status).unwrap(), expected);
         assert_eq!(serde_json::from_value::<BackupStatusDto>(expected).unwrap(), status);

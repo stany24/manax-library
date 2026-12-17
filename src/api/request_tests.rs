@@ -80,7 +80,7 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
                 "/api/backup/settings" => "null",
                 "/api/backup/status" => {
-                    r#"{"reachable":false,"lastCompleteCopy":null,"pendingChanges":0,"lastError":null}"#
+                    r#"{"reachable":false,"unreachableSince":null,"lastCompleteCopy":null,"pendingChanges":0,"lastError":null}"#
                 }
                 _ => "7",
             };
