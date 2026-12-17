@@ -34,6 +34,53 @@ pub fn is_finished(page: u32, number_of_pages: u32) -> bool {
     page >= last_page(number_of_pages)
 }
 
+/// One chapter of a serie as [`reading_position`] sees it: its size and the user's read of it, if any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChapterProgress {
+    pub chapter_id: i64,
+    pub number_of_pages: u32,
+    /// The page reached (from 0) and when, `None` when the chapter was never opened.
+    pub read: Option<(u32, DateTime<Utc>)>,
+}
+
+impl ChapterProgress {
+    fn finished(&self) -> bool {
+        self.read
+            .is_some_and(|(page, _)| is_finished(page, self.number_of_pages))
+    }
+}
+
+/// Where a user is in a serie, by chapter id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadingPosition {
+    /// The chapter read last (ties go to the higher number), `None` when the serie was never started.
+    pub last_read: Option<i64>,
+    /// The chapter to continue with, `None` when every chapter is finished.
+    pub next: Option<i64>,
+}
+
+/// The one rule for where a user is in a serie. `chapters` are the serie's, ordered by number.
+///
+/// The chapter to continue with is the one read last when it is not finished, else the first unfinished one after
+/// it, else the first unfinished one before it. A serie never started continues with its first chapter.
+pub fn reading_position(chapters: &[ChapterProgress]) -> ReadingPosition {
+    let last = chapters
+        .iter()
+        .enumerate()
+        .filter_map(|(index, chapter)| Some((chapter.read?.1, index)))
+        .max()
+        .map(|(_, index)| index);
+    let (before, from) = chapters.split_at(last.unwrap_or(0));
+    ReadingPosition {
+        last_read: last.map(|index| chapters[index].chapter_id),
+        next: from
+            .iter()
+            .chain(before)
+            .find(|chapter| !chapter.finished())
+            .map(|chapter| chapter.chapter_id),
+    }
+}
+
 /// How far the signed-in user read a chapter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -97,6 +144,76 @@ mod tests {
         };
         assert!(read.finishes(10));
         assert!(!read.finishes(11));
+    }
+
+    #[test]
+    fn reading_position_table() {
+        let day = |day: i64| DateTime::UNIX_EPOCH + chrono::Duration::days(day);
+        // Chapter ids 1.. by number; each entry: (pages, read as (page, day)).
+        type Serie = &'static [(u32, Option<(u32, i64)>)];
+        let cases: &[(&str, Serie, Option<i64>, Option<i64>)] = &[
+            ("no chapter", &[], None, None),
+            ("never started", &[(10, None), (10, None)], None, Some(1)),
+            (
+                "last read unfinished",
+                &[(10, Some((9, 1))), (10, Some((4, 2))), (10, None)],
+                Some(2),
+                Some(2),
+            ),
+            (
+                "last read finished, later ones left",
+                &[(10, Some((9, 1))), (10, Some((9, 2))), (10, None)],
+                Some(2),
+                Some(3),
+            ),
+            (
+                "finished, only earlier ones left",
+                &[(10, Some((3, 1))), (10, None), (10, Some((9, 2)))],
+                Some(3),
+                Some(1),
+            ),
+            (
+                "finished, later finished, earlier left",
+                &[(10, None), (10, Some((9, 2))), (10, Some((9, 1)))],
+                Some(2),
+                Some(1),
+            ),
+            ("all finished", &[(10, Some((9, 1))), (10, Some((9, 2)))], Some(2), None),
+            (
+                "date tie goes to the higher number",
+                &[(10, Some((2, 1))), (10, Some((2, 1)))],
+                Some(2),
+                Some(2),
+            ),
+            (
+                "empty chapter read is finished",
+                &[(0, Some((0, 1))), (10, None)],
+                Some(1),
+                Some(2),
+            ),
+            (
+                "empty chapter unread is not",
+                &[(10, Some((9, 1))), (0, None)],
+                Some(1),
+                Some(2),
+            ),
+        ];
+        for &(name, serie, last_read, next) in cases {
+            let chapters: Vec<ChapterProgress> = serie
+                .iter()
+                .zip(1..)
+                .map(|(&(number_of_pages, read), chapter_id)| ChapterProgress {
+                    chapter_id,
+                    number_of_pages,
+                    read: read.map(|(page, date)| (page, day(date))),
+                })
+                .collect();
+            assert_eq!(
+                reading_position(&chapters),
+                ReadingPosition { last_read, next },
+                "{name}"
+            );
+        }
     }
 
     #[test]
