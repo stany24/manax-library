@@ -942,6 +942,7 @@ dependencies = [
  "chrono",
  "criterion",
  "futures-util",
+ "getrandom 0.4.4",
  "hyper",
  "hyper-util",
  "rcgen",
