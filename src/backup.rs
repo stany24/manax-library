@@ -11,6 +11,11 @@
 //! | `PUT` [`DATABASE`]`?`[`SendSnapshotDto`] | the bytes from `offset` | `204` |
 //! | `GET` [`DATABASE`]`?`[`SnapshotNameDto`] | | the bytes, `Range` honoured |
 //! | `PUT` [`RETENTION`] | [`RetentionDto`] | `204` |
+//! | `GET` [`RESTORE`]`?`[`SnapshotNameDto`] | | the files as they were then: a list of [`RestoreFileDto`] |
+//! | `GET` [`DELETED`]`?`[`DeletedFileNameDto`] | | the bytes, `Range` honoured |
+//!
+//! The last two are for a restore, which only the backup program asks: an older one answers them `404`, and the main
+//! server does not use them, so they did not raise [`PROTOCOL_VERSION`].
 //!
 //! Sending resumes: the backup server keeps the bytes of an interrupted send, by the SHA-256 of the whole content, and
 //! the sender asks [`UPLOADS`] how many it has to set `offset`. Once `size` bytes are held they are checked against the
@@ -37,6 +42,8 @@ pub const UPLOADS: &str = "/uploads";
 pub const FILES: &str = "/files";
 pub const DATABASE: &str = "/database";
 pub const RETENTION: &str = "/retention";
+pub const RESTORE: &str = "/restore";
+pub const DELETED: &str = "/deleted";
 
 /// Whether this is a SHA-256 as the protocol writes it: 64 lowercase hexadecimal digits. Anything else is refused.
 pub fn is_sha256(text: &str) -> bool {
@@ -159,6 +166,38 @@ pub struct RetentionDto {
     pub days: u32,
 }
 
+/// A file to restore: the one held now, or one deleted or replaced since.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreFileDto {
+    #[serde(flatten)]
+    pub file: HeldFileDto,
+    /// When it was deleted or replaced, which names it under [`DELETED`]; none for a file held now, under [`FILES`].
+    #[serde(with = "date::option")]
+    pub deleted: Option<DateTime<Utc>>,
+}
+
+/// The query of a deleted or replaced file fetched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedFileNameDto {
+    pub save_point: Option<i64>,
+    pub path: String,
+    #[serde(with = "date")]
+    pub deleted: DateTime<Utc>,
+}
+
+impl DeletedFileNameDto {
+    pub fn name(&self) -> FileNameDto {
+        FileNameDto {
+            save_point: self.save_point,
+            path: self.path.clone(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -240,6 +279,33 @@ mod tests {
             serde_json::to_string(&RetentionDto { days: 30 }).unwrap(),
             r#"{"days":30}"#
         );
+    }
+
+    #[test]
+    fn the_json_of_a_restore() {
+        let file = RestoreFileDto {
+            file: HeldFileDto {
+                name: name("Serie/1.cbz"),
+                size: 5,
+                modified: date(),
+                sha256: HASH.into(),
+            },
+            deleted: Some(date()),
+        };
+        let expected = json!({"savePoint": 3, "path": "Serie/1.cbz", "size": 5,
+            "modified": "2026-12-16T10:20:30.123456789Z", "sha256": HASH, "deleted": "2026-12-16T10:20:30.123456789Z"});
+        assert_eq!(serde_json::to_value(&file).unwrap(), expected);
+        assert_eq!(serde_json::from_value::<RestoreFileDto>(expected).unwrap(), file);
+        let deleted = DeletedFileNameDto {
+            save_point: None,
+            path: "persons/4".into(),
+            deleted: date(),
+        };
+        assert_eq!(
+            serde_json::to_value(&deleted).unwrap(),
+            json!({"savePoint": null, "path": "persons/4", "deleted": "2026-12-16T10:20:30.123456789Z"})
+        );
+        assert_eq!(deleted.name().path, "persons/4");
     }
 
     #[test]
