@@ -1,18 +1,8 @@
 //! The owner's limits of the server, apart from the settings that everyone who uploads reads.
 
-use std::ops::RangeInclusive;
-
 use serde::{Deserialize, Serialize};
 
-pub const SESSION_LIFETIME_DAYS: RangeInclusive<u32> = 1..=365;
-pub const MIN_PASSWORD_LENGTH: RangeInclusive<u32> = 8..=128;
-pub const CHAPTER_UPLOAD_MB: RangeInclusive<u32> = 50..=500;
-pub const CHAPTER_PAGES: RangeInclusive<u32> = 100..=2000;
-pub const PAGES_PER_MINUTE: RangeInclusive<u32> = 60..=3000;
-pub const LOG_RETENTION_DAYS: RangeInclusive<u32> = 1..=365;
-pub const DISK_HEADROOM_MB: RangeInclusive<u32> = 100..=1_000_000;
-pub const LOGIN_HISTORY_DAYS: RangeInclusive<u32> = 7..=365;
-pub const IMAGE_UPLOAD_MB: RangeInclusive<u32> = 1..=50;
+use super::bounds::{Bounded, Field, field};
 
 /// A field left out of the JSON takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,66 +47,19 @@ impl Default for ServerLimitsDto {
     }
 }
 
-impl ServerLimitsDto {
-    /// The first rule these limits break.
-    pub fn validate(&self) -> Result<(), &'static str> {
-        let rules = [
-            (
-                SESSION_LIFETIME_DAYS,
-                self.session_lifetime_days,
-                "SessionLifetimeDays must be between 1 and 365.",
-            ),
-            (
-                1..=self.session_lifetime_days,
-                self.refresh_idle_days,
-                "RefreshIdleDays must be between 1 and SessionLifetimeDays.",
-            ),
-            (
-                MIN_PASSWORD_LENGTH,
-                self.min_password_length,
-                "MinPasswordLength must be between 8 and 128.",
-            ),
-            (
-                CHAPTER_UPLOAD_MB,
-                self.max_chapter_upload_mb,
-                "MaxChapterUploadMb must be between 50 and 500.",
-            ),
-            (
-                CHAPTER_PAGES,
-                self.max_chapter_pages,
-                "MaxChapterPages must be between 100 and 2000.",
-            ),
-            (
-                PAGES_PER_MINUTE,
-                self.pages_per_minute,
-                "PagesPerMinute must be between 60 and 3000.",
-            ),
-            (
-                LOG_RETENTION_DAYS,
-                self.log_retention_days,
-                "LogRetentionDays must be between 1 and 365.",
-            ),
-            (
-                DISK_HEADROOM_MB,
-                self.disk_headroom_mb,
-                "DiskHeadroomMb must be between 100 and 1000000.",
-            ),
-            (
-                LOGIN_HISTORY_DAYS,
-                self.login_history_days,
-                "LoginHistoryDays must be between 7 and 365.",
-            ),
-            (
-                IMAGE_UPLOAD_MB,
-                self.max_image_upload_mb,
-                "MaxImageUploadMb must be between 1 and 50.",
-            ),
-        ];
-        match rules.into_iter().find(|(range, value, _)| !range.contains(value)) {
-            Some((_, _, rule)) => Err(rule),
-            None => Ok(()),
-        }
-    }
+impl Bounded for ServerLimitsDto {
+    const FIELDS: &'static [Field<Self>] = &[
+        field!(Self, "SessionLifetimeDays", session_lifetime_days, range 1..=365),
+        field!(Self, "RefreshIdleDays", refresh_idle_days, at_most session_lifetime_days "SessionLifetimeDays"),
+        field!(Self, "MinPasswordLength", min_password_length, range 8..=128),
+        field!(Self, "MaxChapterUploadMb", max_chapter_upload_mb, range 50..=500),
+        field!(Self, "MaxChapterPages", max_chapter_pages, range 100..=2000),
+        field!(Self, "PagesPerMinute", pages_per_minute, range 60..=3000),
+        field!(Self, "LogRetentionDays", log_retention_days, range 1..=365),
+        field!(Self, "DiskHeadroomMb", disk_headroom_mb, range 100..=1_000_000),
+        field!(Self, "LoginHistoryDays", login_history_days, range 7..=365),
+        field!(Self, "MaxImageUploadMb", max_image_upload_mb, range 1..=50),
+    ];
 }
 
 /// What a new password must satisfy, told to anyone.
@@ -132,56 +75,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_are_valid() {
-        assert_eq!(ServerLimitsDto::default().validate(), Ok(()));
+    fn every_bound_holds() {
+        crate::dto::bounds::check_table::<ServerLimitsDto>();
     }
 
     #[test]
-    fn a_limit_out_of_its_range_is_rejected() {
-        let defaults = ServerLimitsDto::default();
-        for limits in [
-            ServerLimitsDto {
-                session_lifetime_days: 366,
-                ..defaults
-            },
-            ServerLimitsDto {
-                refresh_idle_days: 91,
-                ..defaults
-            },
-            ServerLimitsDto {
-                min_password_length: 7,
-                ..defaults
-            },
-            ServerLimitsDto {
-                max_chapter_upload_mb: 501,
-                ..defaults
-            },
-            ServerLimitsDto {
-                max_chapter_pages: 99,
-                ..defaults
-            },
-            ServerLimitsDto {
-                pages_per_minute: 0,
-                ..defaults
-            },
-            ServerLimitsDto {
-                log_retention_days: 0,
-                ..defaults
-            },
-            ServerLimitsDto {
-                disk_headroom_mb: 99,
-                ..defaults
-            },
-            ServerLimitsDto {
-                login_history_days: 6,
-                ..defaults
-            },
-            ServerLimitsDto {
-                max_image_upload_mb: 51,
-                ..defaults
-            },
-        ] {
-            assert!(limits.validate().is_err(), "{limits:?}");
-        }
+    fn the_refresh_idle_days_follow_the_session_lifetime() {
+        let limits = ServerLimitsDto {
+            session_lifetime_days: 10,
+            refresh_idle_days: 11,
+            ..ServerLimitsDto::default()
+        };
+        assert_eq!(limits.validate().unwrap_err().field, "RefreshIdleDays");
+        let field = ServerLimitsDto::field("RefreshIdleDays").unwrap();
+        assert_eq!(field.range(&limits), 1..=10);
+    }
+
+    #[test]
+    fn the_message_is_built_from_the_bound() {
+        let limits = ServerLimitsDto {
+            max_chapter_upload_mb: 501,
+            ..ServerLimitsDto::default()
+        };
+        assert_eq!(
+            limits.validate().unwrap_err().to_string(),
+            "MaxChapterUploadMb must be between 50 and 500."
+        );
     }
 }

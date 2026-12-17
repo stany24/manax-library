@@ -1,6 +1,7 @@
 pub mod action;
 pub mod age_rating;
 pub mod backup;
+pub mod bounds;
 pub mod chapter;
 pub mod feature;
 pub mod history;
