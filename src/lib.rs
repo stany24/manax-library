@@ -4,6 +4,7 @@ pub mod error_code;
 pub mod json_path;
 pub mod logging;
 pub mod notification;
+pub mod password;
 
 #[cfg(feature = "client")]
 pub mod api;
