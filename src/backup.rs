@@ -27,6 +27,9 @@
 //!
 //! The queries are flat structs: a flattened number cannot be read from a query string.
 
+#[cfg(feature = "backup-client")]
+pub mod client;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
