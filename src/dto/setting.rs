@@ -37,6 +37,9 @@ impl ArchiveFormat {
     }
 }
 
+/// The widest image the server takes, whatever the settings.
+pub const MAX_IMAGE_WIDTH: u32 = 8000;
+
 /// The server settings. A field left out of the JSON takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -54,6 +57,8 @@ pub struct SettingsDataDto {
     pub max_description_length: u32,
     /// Shorter descriptions raise the issue DescriptionTooShort. In characters.
     pub min_description_length: u32,
+    /// Wider banners are scaled down to this width, in pixels.
+    pub max_banner_width: u32,
     /// The quality the pages of chapters are encoded with, from 1 to 100. Ignored by PNG.
     pub image_quality: u32,
     /// The quality posters are encoded with, from 1 to 100. Ignored by PNG.
@@ -77,6 +82,7 @@ impl Default for SettingsDataDto {
             min_chapter_width: 720,
             max_description_length: 1000,
             min_description_length: 100,
+            max_banner_width: MAX_IMAGE_WIDTH,
             image_quality: 94,
             poster_quality: 94,
             poster_format: ImageFormat::Webp,
@@ -99,6 +105,9 @@ impl SettingsDataDto {
         }
         if self.max_description_length < self.min_description_length {
             return Err("MaxDescriptionLength cannot be less than MinDescriptionLength.");
+        }
+        if !(1..=MAX_IMAGE_WIDTH).contains(&self.max_banner_width) {
+            return Err("MaxBannerWidth must be between 1 and 8000.");
         }
         if !(1..=100).contains(&self.image_quality) {
             return Err("ImageQuality must be between 1 and 100.");
@@ -157,6 +166,17 @@ mod tests {
     }
 
     #[test]
+    fn the_banner_width_stays_within_what_the_server_takes() {
+        for (max_banner_width, valid) in [(0, false), (1, true), (8000, true), (8001, false)] {
+            let settings = SettingsDataDto {
+                max_banner_width,
+                ..SettingsDataDto::default()
+            };
+            assert_eq!(settings.validate().is_ok(), valid, "{max_banner_width}");
+        }
+    }
+
+    #[test]
     fn every_quality_is_between_1_and_100() {
         let defaults = SettingsDataDto::default();
         for (quality, valid) in [(0, false), (1, true), (100, true), (101, false)] {
@@ -186,8 +206,9 @@ mod tests {
             json,
             serde_json::json!({
                 "maxPosterWidth": 800, "minPosterWidth": 720, "maxChapterWidth": 800, "minChapterWidth": 720,
-                "maxDescriptionLength": 1000, "minDescriptionLength": 100, "imageQuality": 94, "posterQuality": 94,
-                "posterFormat": 2, "bannerQuality": 94, "bannerFormat": 2, "imageFormat": 2, "archiveFormat": 0
+                "maxDescriptionLength": 1000, "minDescriptionLength": 100, "maxBannerWidth": 8000, "imageQuality": 94,
+                "posterQuality": 94, "posterFormat": 2, "bannerQuality": 94, "bannerFormat": 2, "imageFormat": 2,
+                "archiveFormat": 0
             })
         );
     }
