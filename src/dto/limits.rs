@@ -11,6 +11,8 @@ pub const CHAPTER_PAGES: RangeInclusive<u32> = 100..=2000;
 pub const PAGES_PER_MINUTE: RangeInclusive<u32> = 60..=3000;
 pub const LOG_RETENTION_DAYS: RangeInclusive<u32> = 1..=365;
 pub const DISK_HEADROOM_MB: RangeInclusive<u32> = 100..=1_000_000;
+pub const LOGIN_HISTORY_DAYS: RangeInclusive<u32> = 7..=365;
+pub const IMAGE_UPLOAD_MB: RangeInclusive<u32> = 1..=50;
 
 /// A field left out of the JSON takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +34,10 @@ pub struct ServerLimitsDto {
     pub log_retention_days: u32,
     /// Left free, in MiB, on a disk receiving the series of a deleted save point.
     pub disk_headroom_mb: u32,
+    /// How many days sign-ins, sign-outs and password changes are kept.
+    pub login_history_days: u32,
+    /// The largest poster or banner upload, in MiB.
+    pub max_image_upload_mb: u32,
 }
 
 impl Default for ServerLimitsDto {
@@ -45,6 +51,8 @@ impl Default for ServerLimitsDto {
             pages_per_minute: 300,
             log_retention_days: 30,
             disk_headroom_mb: 100,
+            login_history_days: 30,
+            max_image_upload_mb: 20,
         }
     }
 }
@@ -92,6 +100,16 @@ impl ServerLimitsDto {
                 DISK_HEADROOM_MB,
                 self.disk_headroom_mb,
                 "DiskHeadroomMb must be between 100 and 1000000.",
+            ),
+            (
+                LOGIN_HISTORY_DAYS,
+                self.login_history_days,
+                "LoginHistoryDays must be between 7 and 365.",
+            ),
+            (
+                IMAGE_UPLOAD_MB,
+                self.max_image_upload_mb,
+                "MaxImageUploadMb must be between 1 and 50.",
             ),
         ];
         match rules.into_iter().find(|(range, value, _)| !range.contains(value)) {
@@ -152,6 +170,14 @@ mod tests {
             },
             ServerLimitsDto {
                 disk_headroom_mb: 99,
+                ..defaults
+            },
+            ServerLimitsDto {
+                login_history_days: 6,
+                ..defaults
+            },
+            ServerLimitsDto {
+                max_image_upload_mb: 51,
                 ..defaults
             },
         ] {
