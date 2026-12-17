@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
+use super::bounds::{Bounded, Field, field};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
@@ -39,6 +41,9 @@ impl ArchiveFormat {
 
 /// The widest image the server takes, whatever the settings.
 pub const MAX_IMAGE_WIDTH: u32 = 8000;
+
+/// The range of the three image qualities.
+pub const QUALITY: std::ops::RangeInclusive<u32> = 1..=100;
 
 /// The server settings. A field left out of the JSON takes its default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,37 +99,26 @@ impl Default for SettingsDataDto {
     }
 }
 
-impl SettingsDataDto {
-    /// The first rule these settings break.
-    pub fn validate(&self) -> Result<(), &'static str> {
-        if self.max_poster_width < self.min_poster_width {
-            return Err("MaxPosterWidth cannot be less than MinPosterWidth.");
-        }
-        if self.max_chapter_width < self.min_chapter_width {
-            return Err("MaxChapterWidth cannot be less than MinChapterWidth.");
-        }
-        if self.max_description_length < self.min_description_length {
-            return Err("MaxDescriptionLength cannot be less than MinDescriptionLength.");
-        }
-        if !(1..=MAX_IMAGE_WIDTH).contains(&self.max_banner_width) {
-            return Err("MaxBannerWidth must be between 1 and 8000.");
-        }
-        if !(1..=100).contains(&self.image_quality) {
-            return Err("ImageQuality must be between 1 and 100.");
-        }
-        if !(1..=100).contains(&self.poster_quality) {
-            return Err("PosterQuality must be between 1 and 100.");
-        }
-        if !(1..=100).contains(&self.banner_quality) {
-            return Err("BannerQuality must be between 1 and 100.");
-        }
-        Ok(())
-    }
+impl Bounded for SettingsDataDto {
+    const FIELDS: &'static [Field<Self>] = &[
+        field!(Self, "MaxPosterWidth", max_poster_width, at_least min_poster_width "MinPosterWidth"),
+        field!(Self, "MaxChapterWidth", max_chapter_width, at_least min_chapter_width "MinChapterWidth"),
+        field!(Self, "MaxDescriptionLength", max_description_length, at_least min_description_length "MinDescriptionLength"),
+        field!(Self, "MaxBannerWidth", max_banner_width, range 1..=MAX_IMAGE_WIDTH),
+        field!(Self, "ImageQuality", image_quality, range QUALITY),
+        field!(Self, "PosterQuality", poster_quality, range QUALITY),
+        field!(Self, "BannerQuality", banner_quality, range QUALITY),
+    ];
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_bound_holds() {
+        crate::dto::bounds::check_table::<SettingsDataDto>();
+    }
 
     #[test]
     fn defaults_are_valid() {
