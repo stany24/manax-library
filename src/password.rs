@@ -15,15 +15,40 @@ const LOWER: &str = "abcdefghijklmnopqrstuvwxyz";
 const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS: &str = "0123456789";
 
+/// Which parts of the rule a password meets, for a form that tells what is missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PasswordCheck {
+    /// `rules.min_length` characters or more.
+    pub long_enough: bool,
+    pub lowercase: bool,
+    pub uppercase: bool,
+    /// A digit or one of [`SPECIAL_CHARACTERS`].
+    pub digit_or_special: bool,
+}
+
+impl PasswordCheck {
+    /// Whether every part is met, which is what [`is_valid`] says.
+    pub fn passes(&self) -> bool {
+        self.long_enough && self.lowercase && self.uppercase && self.digit_or_special
+    }
+}
+
+/// The parts of the rule `password` meets.
+pub fn check(password: &str, rules: &PasswordRulesDto) -> PasswordCheck {
+    PasswordCheck {
+        long_enough: password.chars().count() >= rules.min_length as usize,
+        lowercase: password.chars().any(|c| c.is_ascii_lowercase()),
+        uppercase: password.chars().any(|c| c.is_ascii_uppercase()),
+        digit_or_special: password
+            .chars()
+            .any(|c| c.is_ascii_digit() || SPECIAL_CHARACTERS.contains(c)),
+    }
+}
+
 /// The rule for a new password: `rules.min_length` characters or more, a lowercase and an uppercase letter,
 /// and a digit or a special character.
 pub fn is_valid(password: &str, rules: &PasswordRulesDto) -> bool {
-    password.chars().count() >= rules.min_length as usize
-        && password.chars().any(|c| c.is_ascii_lowercase())
-        && password.chars().any(|c| c.is_ascii_uppercase())
-        && password
-            .chars()
-            .any(|c| c.is_ascii_digit() || SPECIAL_CHARACTERS.contains(c))
+    check(password, rules).passes()
 }
 
 /// A random password that passes [`is_valid`]: [`GENERATED_LENGTH`] characters or `rules.min_length` when
@@ -86,6 +111,19 @@ mod tests {
         for (password, valid) in table {
             assert_eq!(is_valid(password, &rules(14)), valid, "{password}");
         }
+    }
+
+    #[test]
+    fn tells_the_missing_parts() {
+        let rules = rules(14);
+        let letters = check("abcdefghijklmnop", &rules);
+        assert!(letters.long_enough && letters.lowercase);
+        assert!(!letters.uppercase && !letters.digit_or_special && !letters.passes());
+        let short = check("Short-1", &rules);
+        assert!(!short.long_enough && short.lowercase && short.uppercase && short.digit_or_special);
+        assert!(!check("", &rules).long_enough);
+        assert!(!check("", &rules).passes());
+        assert!(check("Correct-horse-battery", &rules).passes());
     }
 
     #[test]
