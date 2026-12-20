@@ -20,6 +20,8 @@ pub enum FeatureType {
     Banners = 8,
     /// Source plugins and the source entries series were matched to.
     SourcePlugins = 9,
+    /// The server's web UI at `/web`.
+    WebUi = 10,
 }
 
 impl FeatureType {
@@ -34,6 +36,7 @@ impl FeatureType {
         FeatureType::UserCategories,
         FeatureType::Banners,
         FeatureType::SourcePlugins,
+        FeatureType::WebUi,
     ];
 
     pub fn from_code(code: i32) -> Option<Self> {
@@ -58,7 +61,7 @@ mod tests {
         for (code, feature) in FeatureType::ALL.iter().enumerate() {
             assert_eq!(FeatureType::from_code(code as i32), Some(*feature));
         }
-        assert_eq!(FeatureType::from_code(10), None);
+        assert_eq!(FeatureType::from_code(11), None);
         assert_eq!(FeatureType::from_code(-1), None);
     }
 
