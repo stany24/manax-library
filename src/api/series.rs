@@ -35,7 +35,8 @@ impl ManaxApi {
         self.put_unit(&format!("api/series/{id}"), serie).await
     }
 
-    /// Replaces the relations of a serie and nothing else. Needs the `RelatedSeries` feature.
+    /// Replaces the relations of a serie and, as [`update_serie`](Self::update_serie) does, their inverses on the
+    /// related series; nothing else. Needs the `RelatedSeries` feature.
     pub async fn set_serie_relations(&self, id: i64, relations: &[SerieRelationDto]) -> Result<(), ApiError> {
         self.put_unit(&format!("api/series/{id}/relations"), relations).await
     }

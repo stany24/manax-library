@@ -23,6 +23,19 @@ pub enum SerieRelationType {
     SpinOff = 4,
 }
 
+impl SerieRelationType {
+    /// What this serie can be for the related one. With a single inverse the server stores it on the other serie by
+    /// itself; a main story has two, so an editor has to say which.
+    pub fn inverses(self) -> &'static [Self] {
+        match self {
+            Self::Prequel => &[Self::Sequel],
+            Self::Sequel => &[Self::Prequel],
+            Self::SideStory | Self::SpinOff => &[Self::MainStory],
+            Self::MainStory => &[Self::SideStory, Self::SpinOff],
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
@@ -111,7 +124,8 @@ pub struct SerieUpdateDto {
     pub is_age_rating_manual: bool,
     #[serde(default)]
     pub alternative_titles: Vec<AlternativeTitleDto>,
-    /// At most one type per related serie (400 `InvalidSerieData`).
+    /// At most one type per related serie (400 `InvalidSerieData`). The related series get the inverses
+    /// ([`SerieRelationType::inverses`]).
     #[serde(default)]
     pub relations: Vec<SerieRelationDto>,
     #[serde(default)]
@@ -122,4 +136,18 @@ pub struct SerieUpdateDto {
     /// None (or later than now): now.
     #[serde(with = "super::date::option", default)]
     pub last_modification: Option<DateTime<Utc>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SerieRelationType::{MainStory, Prequel, Sequel, SideStory, SpinOff};
+
+    #[test]
+    fn an_inverse_leads_back() {
+        for relation in [Prequel, Sequel, SideStory, MainStory, SpinOff] {
+            for inverse in relation.inverses() {
+                assert!(inverse.inverses().contains(&relation), "{relation:?} {inverse:?}");
+            }
+        }
+    }
 }
