@@ -15,7 +15,39 @@ pub struct VolumeDto {
 
 /// The rules on a volume's chapter range, checked by the server and followed by the client's form.
 pub mod volume_range {
+    use std::ops::Range;
+
     use crate::ErrorCode;
+
+    /// Chapters in a row under the same volume, or under none.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Run {
+        /// Their places in the list of chapters.
+        pub chapters: Range<usize>,
+        /// The place of their volume in the list of volumes, `None` for chapters no volume holds.
+        pub volume: Option<usize>,
+    }
+
+    /// The chapters of a serie cut where the volume changes, as a list puts them under headings. `chapters` are their
+    /// numbers, ascending; `volumes` the ranges, `(start, end)`, by start and not overlapping. A serie without volumes
+    /// is one run.
+    pub fn runs(chapters: &[u32], volumes: &[(u32, u32)]) -> Vec<Run> {
+        let mut runs: Vec<Run> = Vec::new();
+        for (index, &number) in chapters.iter().enumerate() {
+            let volume = volumes
+                .partition_point(|&(start, _)| start <= number)
+                .checked_sub(1)
+                .filter(|&place| number <= volumes[place].1);
+            match runs.last_mut() {
+                Some(run) if run.volume == volume => run.chapters.end = index + 1,
+                _ => runs.push(Run {
+                    chapters: index..index + 1,
+                    volume,
+                }),
+            }
+        }
+        runs
+    }
 
     /// Indexes are inclusive on both ends, so a volume always covers at least its start index.
     pub fn is_valid(start_index: u32, end_index: u32) -> bool {
@@ -123,6 +155,32 @@ mod tests {
             Err(ErrorCode::VolumesCannotOverlap)
         );
         assert_eq!(volume_range::check([(1, 4), (9, 5)]), Err(ErrorCode::InvalidVolumeData));
+    }
+
+    #[test]
+    fn chapters_are_cut_where_the_volume_changes() {
+        let runs = |chapters: &[u32], volumes: &[(u32, u32)]| -> Vec<_> {
+            volume_range::runs(chapters, volumes)
+                .into_iter()
+                .map(|run| (run.chapters, run.volume))
+                .collect()
+        };
+        assert_eq!(
+            runs(&[1, 2, 3, 4, 5, 6], &[(2, 3), (5, 5)]),
+            [
+                (0..1, None),
+                (1..3, Some(0)),
+                (3..4, None),
+                (4..5, Some(1)),
+                (5..6, None)
+            ]
+        );
+        // A volume with no chapter has no run, and chapters on both sides of it are together.
+        assert_eq!(runs(&[1, 9], &[(3, 4)]), [(0..2, None)]);
+        // Volumes that touch are apart, and missing numbers do not cut a run.
+        assert_eq!(runs(&[1, 4, 5], &[(1, 4), (5, 9)]), [(0..2, Some(0)), (2..3, Some(1))]);
+        assert_eq!(runs(&[1, 2], &[]), [(0..2, None)]);
+        assert_eq!(runs(&[], &[(1, 2)]), []);
     }
 
     #[test]
