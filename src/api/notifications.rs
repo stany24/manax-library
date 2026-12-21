@@ -119,7 +119,16 @@ impl ManaxApi {
         *wait = FIRST_RETRY_WAIT;
 
         // Pings are answered by the socket while it reads.
-        while let Some(frame) = socket.next().await {
+        loop {
+            let frame = match tokio::time::timeout(self.silence_limit, socket.next()).await {
+                Ok(Some(frame)) => frame,
+                Ok(None) => break,
+                // The server pings: it is gone, or the network is, without a word (a computer that slept).
+                Err(_) => {
+                    tracing::warn!("push channel: silent for too long");
+                    break;
+                }
+            };
             match frame {
                 Ok(Message::Text(text)) => match serde_json::from_str::<Notification>(&text) {
                     Ok(event) => {
@@ -316,6 +325,39 @@ mod tests {
             .await
             .expect("the receiver goes on after sign-out")
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_silent_connection_is_dropped_and_a_pinged_one_kept() {
+        let limit = Duration::from_millis(400);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut api = ManaxApi::new(&listener.local_addr().unwrap().to_string()).unwrap();
+        api.silence_limit = limit;
+        api.set_tokens(Some(Tokens {
+            access: "access".into(),
+            refresh: "refresh".into(),
+        }));
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut pinged = accept(stream, "access", "").await.unwrap();
+            // Longer than the limit in all, with nothing but pings: still the same connection.
+            for _ in 0..6 {
+                tokio::time::sleep(limit / 4).await;
+                pinged.send(Message::Ping(Default::default())).await.unwrap();
+            }
+            send(&mut pinged, &Notification::SerieDeleted(7)).await;
+            // Now silent, and left open.
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut socket = accept(stream, "access", "").await.unwrap();
+            send(&mut socket, &Notification::Connected).await;
+            (pinged, socket)
+        });
+
+        let (sender, mut events) = mpsc::channel(8);
+        tokio::spawn(async move { api.receive_notifications(sender).await });
+        assert!(matches!(next(&mut events).await, Notification::SerieDeleted(7)));
+        assert_eq!(next(&mut events).await.kind(), NotificationType::Connected);
+        server.await.unwrap();
     }
 
     #[tokio::test]

@@ -25,6 +25,7 @@ use crate::ErrorCode;
 use crate::dto::chapter::NewChapterDto;
 use crate::dto::permission::Permission;
 use crate::logging::LogName;
+use crate::notification::SILENCE_LIMIT;
 use reqwest::header::HeaderValue;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -85,6 +86,8 @@ pub struct ManaxApi {
     cache: Arc<dyn ResponseCache>,
     /// `BUSY_DELAY`, shorter in tests.
     busy_delay: Duration,
+    /// `notification::SILENCE_LIMIT`, shorter in tests.
+    silence_limit: Duration,
 }
 
 impl ManaxApi {
@@ -120,6 +123,7 @@ impl ManaxApi {
             refresh_token: watch::Sender::new(None),
             cache,
             busy_delay: BUSY_DELAY,
+            silence_limit: SILENCE_LIMIT,
         })
     }
 
