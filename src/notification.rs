@@ -6,10 +6,13 @@
 //!
 //! The connection is authenticated at its handshake only, like any request: the `Authorization: Bearer` header, or
 //! for the web app its access cookie with the `X-Manax-Client` header. A client reconnects with a fresh access token
-//! whenever the connection drops.
+//! whenever the connection drops. The server pings it every [`PING_INTERVAL`]; a side that hears nothing for
+//! [`SILENCE_LIMIT`] gives it up, as one that vanished never says so.
 //!
 //! Events pushed while a client is not connected are lost. The server sends [`Notification::Connected`] first on every
 //! connection, the first one and each reconnection alike: on it, a client reloads whatever it shows.
+
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +36,11 @@ use crate::dto::volume::VolumeDto;
 
 /// The path of the push channel.
 pub const PATH: &str = "/notificationHub";
+
+/// How often the server pings each connection.
+pub const PING_INTERVAL: Duration = Duration::from_secs(30);
+/// Two pings missed: either side gives up a connection it heard nothing from for this long.
+pub const SILENCE_LIMIT: Duration = Duration::from_secs(60);
 
 /// The kind of a [`Notification`]. On the wire the name is sent; names and numbers are kept unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
