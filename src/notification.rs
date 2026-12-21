@@ -104,6 +104,57 @@ pub enum NotificationType {
 impl NotificationType {
     /// The numbers of events that exist no more (ChapterUploadFailed, RunningTasks): never reused.
     pub const RETIRED: &[i32] = &[43, 110];
+
+    /// Every one, by number.
+    pub const ALL: &[Self] = &[
+        Self::PermissionModified,
+        Self::LibraryCreated,
+        Self::LibraryDeleted,
+        Self::LibraryUpdated,
+        Self::SerieCreated,
+        Self::SerieUpdated,
+        Self::SerieDeleted,
+        Self::PosterUpdated,
+        Self::BannerUpdated,
+        Self::RankCreated,
+        Self::RankUpdated,
+        Self::RankDeleted,
+        Self::ChapterAdded,
+        Self::ChapterUpdated,
+        Self::ChapterRemoved,
+        Self::UserCreated,
+        Self::UserUpdated,
+        Self::UserDeleted,
+        Self::ReadCreated,
+        Self::ReadDeleted,
+        Self::ReportedChapterIssueCreated,
+        Self::ReportedChapterIssueDeleted,
+        Self::ReportedSerieIssueCreated,
+        Self::ReportedSerieIssueDeleted,
+        Self::AutomaticChapterIssuesChanged,
+        Self::AutomaticSerieIssuesChanged,
+        Self::TagCreated,
+        Self::TagUpdated,
+        Self::TagDeleted,
+        Self::PersonCreated,
+        Self::PersonUpdated,
+        Self::PersonDeleted,
+        Self::PersonPosterUpdated,
+        Self::PersonRoleCreated,
+        Self::PersonRoleUpdated,
+        Self::PersonRoleDeleted,
+        Self::FeatureModified,
+        Self::Connected,
+        Self::AgeRatingCreated,
+        Self::AgeRatingUpdated,
+        Self::AgeRatingDeleted,
+        Self::SavePointDeletionProgress,
+        Self::SavePointDeleted,
+        Self::SavePointDeletionFailed,
+        Self::VolumeCreated,
+        Self::VolumeUpdated,
+        Self::VolumeDeleted,
+    ];
 }
 
 /// One event with its payload. Deleted, removed and poster events carry the id only.
@@ -353,6 +404,8 @@ mod tests {
     #[test]
     fn every_type_exists_with_its_number() {
         assert_eq!(TYPES.len(), 47);
+        let all: Vec<i32> = NotificationType::ALL.iter().map(|kind| *kind as i32).collect();
+        assert_eq!(all, TYPES.iter().map(|(_, number)| *number).collect::<Vec<_>>());
         for &(name, number) in TYPES {
             let kind: NotificationType = serde_json::from_value(json!(name)).unwrap();
             assert_eq!(kind as i32, number, "{name}");

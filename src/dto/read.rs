@@ -34,6 +34,12 @@ pub fn is_finished(page: u32, number_of_pages: u32) -> bool {
     page >= last_page(number_of_pages)
 }
 
+/// The page a chapter opens on, from 0: where the user stopped (`read`, the page reached). One never opened, or
+/// finished, starts over.
+pub fn start_page(read: Option<u32>, number_of_pages: u32) -> u32 {
+    read.filter(|page| !is_finished(*page, number_of_pages)).unwrap_or(0)
+}
+
 /// One chapter of a serie as [`reading_position`] sees it: its size and the user's read of it, if any.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChapterProgress {
@@ -144,6 +150,15 @@ mod tests {
         };
         assert!(read.finishes(10));
         assert!(!read.finishes(11));
+    }
+
+    #[test]
+    fn a_chapter_opens_where_the_user_stopped() {
+        assert_eq!(start_page(None, 10), 0);
+        assert_eq!(start_page(Some(4), 10), 4);
+        assert_eq!(start_page(Some(9), 10), 0, "finished");
+        assert_eq!(start_page(Some(40), 10), 0, "past the end");
+        assert_eq!(start_page(Some(0), 0), 0);
     }
 
     #[test]

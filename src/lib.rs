@@ -5,6 +5,7 @@ pub mod json_path;
 pub mod logging;
 pub mod notification;
 pub mod password;
+pub mod reading;
 
 #[cfg(feature = "client")]
 pub mod api;
