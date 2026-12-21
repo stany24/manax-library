@@ -26,6 +26,7 @@ use crate::dto::chapter::NewChapterDto;
 use crate::dto::permission::Permission;
 use crate::logging::LogName;
 use crate::notification::SILENCE_LIMIT;
+use bytes::Bytes;
 use reqwest::header::HeaderValue;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -271,7 +272,7 @@ impl ManaxApi {
     }
 
     /// No timeout: a chapter takes as long as the link needs.
-    async fn post_chapter(&self, path: &str, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
+    async fn post_chapter(&self, path: &str, chapter: &NewChapterDto, archive: Bytes) -> Result<(), ApiError> {
         let url = self.url(path)?;
         self.send_form(&Method::POST, &url, |http| {
             let mut form = Form::new()
@@ -286,7 +287,8 @@ impl ManaxApi {
             if let Some(date) = chapter.last_modification {
                 form = form.text("LastModification", date.to_rfc3339());
             }
-            let part = Part::bytes(archive.to_vec()).file_name("chapter.cbz");
+            // Shared between the attempts, not copied.
+            let part = Part::stream(archive.clone()).file_name("chapter.cbz");
             http.post(url.clone()).multipart(form.part("file", part))
         })
         .await
@@ -775,7 +777,7 @@ mod tests {
             serie_id: 7,
             ..Default::default()
         };
-        api.upload_chapter(&chapter, b"archive").await.unwrap();
+        api.upload_chapter(&chapter, &b"archive"[..]).await.unwrap();
         for _ in 0..2 {
             let request = requests.recv().await.unwrap();
             assert!(request.starts_with("POST /api/chapters "), "{request}");
@@ -783,6 +785,7 @@ mod tests {
             assert!(request.contains("name=\"Number\"\r\n\r\n4\r\n"), "{request}");
             assert!(!request.contains("Title"), "{request}");
             assert!(request.contains("\r\n\r\narchive\r\n"), "{request}");
+            assert!(request.contains("content-length: "), "{request}");
         }
     }
 }
