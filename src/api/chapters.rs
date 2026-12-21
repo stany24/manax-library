@@ -1,3 +1,5 @@
+use bytes::Bytes;
+
 use crate::dto::chapter::{ChapterDto, NewChapterDto, PageSizeDto};
 
 use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi};
@@ -5,14 +7,15 @@ use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi};
 impl ManaxApi {
     /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
     /// `ChapterAlreadyExists` when the serie has this number.
-    pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
-        self.post_chapter("api/chapters", chapter, archive).await
+    pub async fn upload_chapter(&self, chapter: &NewChapterDto, archive: impl Into<Bytes>) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters", chapter, archive.into()).await
     }
 
     /// Replaces the file of the chapter of the serie with this number. `ChapterDoesNotExist` when there is none,
     /// `InvalidChapterData` as [`Self::upload_chapter`].
-    pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: &[u8]) -> Result<(), ApiError> {
-        self.post_chapter("api/chapters/replacements", chapter, archive).await
+    pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: impl Into<Bytes>) -> Result<(), ApiError> {
+        self.post_chapter("api/chapters/replacements", chapter, archive.into())
+            .await
     }
 
     /// The ids of the chapters of a serie, by number.

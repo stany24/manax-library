@@ -6,6 +6,7 @@ description = "Shared contract of Manax: DTOs, error codes and the typed API cli
 publish = false
 
 [dependencies]
+bytes = { version = "1.12.2", optional = true }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "serde"] }
 reqwest = { version = "0.13.5", default-features = false, optional = true, features = ["http2", "json", "multipart", "rustls"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -30,7 +31,7 @@ default = ["client"]
 # OpenAPI schemas (`utoipa::ToSchema`) on the DTOs, for the server's API document.
 openapi = ["dep:utoipa"]
 # The typed HTTP client of the API; the server only needs the DTOs.
-client = ["dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
+client = ["dep:bytes", "dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
 # The client side of the backup protocol (`backup::client`); separate from `client`, the server builds without that.
 backup-client = ["dep:hyper", "dep:hyper-util", "dep:sha2", "dep:tokio", "dep:tokio-rustls", "tokio/net", "tokio/rt"]
 
