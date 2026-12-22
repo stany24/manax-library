@@ -39,7 +39,7 @@ pub enum Permission {
     WriteTags = 112,
     DeleteTags = 113,
     ReadFeatures = 121,
-    WriteFeatures = 122,
+    // 122, once WriteFeatures, is retired: turning features on and off is the owner's alone.
     ReadPersons = 131,
     WritePersons = 132,
     DeletePersons = 133,
@@ -89,7 +89,6 @@ impl Permission {
         Permission::WriteTags,
         Permission::DeleteTags,
         Permission::ReadFeatures,
-        Permission::WriteFeatures,
         Permission::ReadPersons,
         Permission::WritePersons,
         Permission::DeletePersons,
@@ -105,8 +104,9 @@ impl Permission {
         Permission::WriteMyCategories,
     ];
 
-    /// The codes that are no permission any more (ReadSavePoints, WriteSavePoints): never reused, dropped when read.
-    pub const RETIRED: &[i32] = &[81, 82];
+    /// The codes that are no permission any more (ReadSavePoints, WriteSavePoints, WriteFeatures): never reused,
+    /// dropped when read.
+    pub const RETIRED: &[i32] = &[81, 82, 122];
 
     pub fn from_code(code: i32) -> Option<Self> {
         Self::ALL.iter().copied().find(|permission| *permission as i32 == code)
