@@ -32,7 +32,8 @@ Manax is split into four repositories:
   pages, volume ranges, where to continue reading, related series.
 - **Source plugins** (`dto::source`): the file format of the metadata sources, and the bundled plugins in
   [sources/](sources/) (AniList, MangaDex, MangaUpdates). Plugins are data, never code: the client runs them.
-- **Log files** (`logging`): daily log files, with an anonymized copy that names no title, path or address.
+- **Log files** (`logging`): daily log files, with an anonymized copy that hides titles, paths and addresses,
+  except in error messages, written as they are.
 
 ## Using it
 
@@ -62,8 +63,11 @@ You need a recent stable Rust toolchain. `cargo test` runs the tests and `cargo 
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome, as issues and pull requests in the repository they concern (see the
-table at the top).
+Bug reports, ideas and pull requests are welcome on the GitHub mirror of the repository they concern:
+[server](https://github.com/stany24/manax-server/issues), [client](https://github.com/stany24/manax-client/issues),
+[backup](https://github.com/stany24/manax-backup/issues) or
+[library](https://github.com/stany24/manax-library/issues). Pull requests are merged by hand into the main repository,
+which the mirror follows.
 
 ## License
 
