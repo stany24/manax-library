@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 use super::{ManaxApi, Tokens};
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingUpdateDto};
 use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
+use crate::dto::chapter::ChapterTitleDto;
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
 use crate::dto::library::{LibraryCreateDto, LibraryUpdateDto};
@@ -240,6 +241,8 @@ async fn updates_put_the_body() {
         "/api/users/5/permissions",
         &permissions
     );
+    let titles = [ChapterTitleDto { id: 5, title: None }];
+    check!(api.set_chapter_titles(&titles), "/api/chapters/titles", &titles);
     let features = [Feature {
         key: FeatureType::Ranks,
         value: true,
