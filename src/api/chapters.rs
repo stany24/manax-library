@@ -1,6 +1,6 @@
 use bytes::Bytes;
 
-use crate::dto::chapter::{ChapterDto, NewChapterDto, PageSizeDto};
+use crate::dto::chapter::{ChapterDto, ChapterTitleDto, NewChapterDto, PageSizeDto};
 
 use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi};
 
@@ -16,6 +16,12 @@ impl ManaxApi {
     pub async fn replace_chapter(&self, chapter: &NewChapterDto, archive: impl Into<Bytes>) -> Result<(), ApiError> {
         self.post_chapter("api/chapters/replacements", chapter, archive.into())
             .await
+    }
+
+    /// Changes the titles of at most [`MAX_CHAPTER_TITLES`](crate::dto::chapter::MAX_CHAPTER_TITLES) chapters
+    /// (`TooManyChaptersRequested`), nothing else of them. Unknown and hidden ids are left out.
+    pub async fn set_chapter_titles(&self, titles: &[ChapterTitleDto]) -> Result<(), ApiError> {
+        self.put_unit("api/chapters/titles", titles).await
     }
 
     /// The ids of the chapters of a serie, by number.

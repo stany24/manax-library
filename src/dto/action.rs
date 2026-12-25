@@ -25,7 +25,8 @@ pub enum Action {
     /// them (`PUT api/users/{id}/permissions`, `WritePermissions`).
     EditPermissions,
     /// A migration creates series (`POST api/series`, `WriteSeries`), then uploads their chapters
-    /// (`POST api/chapters`, `UploadChapter`).
+    /// (`POST api/chapters`, `UploadChapter`) and changes the titles of those already there
+    /// (`PUT api/chapters/titles`, `UploadChapter`).
     Migrate,
 }
 

@@ -31,6 +31,20 @@ pub struct NewChapterDto {
     pub last_modification: Option<DateTime<Utc>>,
 }
 
+/// The most chapters whose titles change in one request: each sends an event to every client, and a client with too many
+/// waiting is disconnected.
+pub const MAX_CHAPTER_TITLES: usize = 100;
+
+/// The title a chapter takes, its file left as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterTitleDto {
+    pub id: i64,
+    /// `None` or blank for no title.
+    pub title: Option<String>,
+}
+
 /// The size of a page image in pixels; 0 when the server could not read it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
