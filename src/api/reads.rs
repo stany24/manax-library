@@ -15,6 +15,12 @@ impl ManaxApi {
         self.post_unit("api/me/reads", Some(read)).await
     }
 
+    /// Records a read another user made elsewhere (a migration), for the owner alone. A read as far or further is left
+    /// as it is, and the history is not touched.
+    pub async fn mark_as_read_for(&self, user_id: i64, read: &ReadCreateDto) -> Result<(), ApiError> {
+        self.post_unit(&format!("api/users/{user_id}/reads"), Some(read)).await
+    }
+
     /// Finishes every chapter of the serie numbered before this one, leaving finished ones alone.
     pub async fn mark_previous_as_read(&self, chapter_id: i64) -> Result<(), ApiError> {
         self.post_unit(&format!("api/me/reads/before/{chapter_id}"), None::<&()>)
