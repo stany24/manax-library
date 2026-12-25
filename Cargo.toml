@@ -52,3 +52,11 @@ name = "library"
 harness = false
 # The response cache is part of the client.
 required-features = ["client"]
+
+# Less debug info to write at each build. Backtraces keep the lines of this crate; for variables in a debugger:
+# `CARGO_PROFILE_DEV_DEBUG=full`.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
