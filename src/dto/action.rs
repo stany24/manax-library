@@ -24,10 +24,6 @@ pub enum Action {
     /// The client shows the permissions of a user (`GET api/users/{id}/permissions`, `ReadPermissions`), then sets
     /// them (`PUT api/users/{id}/permissions`, `WritePermissions`).
     EditPermissions,
-    /// A migration creates series (`POST api/series`, `WriteSeries`), then uploads their chapters
-    /// (`POST api/chapters`, `UploadChapter`) and changes the titles of those already there
-    /// (`PUT api/chapters/titles`, `UploadChapter`).
-    Migrate,
 }
 
 impl Action {
@@ -37,7 +33,6 @@ impl Action {
         Action::ReplaceChapter,
         Action::WriteReads,
         Action::EditPermissions,
-        Action::Migrate,
     ];
 
     /// Every permission the action needs.
@@ -49,7 +44,6 @@ impl Action {
             Action::ReplaceChapter => &[ReadChapters, UploadChapter],
             Action::WriteReads => &[ReadChapterRead, WriteChapterRead],
             Action::EditPermissions => &[ReadPermissions, WritePermissions],
-            Action::Migrate => &[WriteSeries, UploadChapter],
         }
     }
 
@@ -105,7 +99,6 @@ mod tests {
                 Action::ReplaceChapter => assert_action(*action, &[ReadChapters, UploadChapter], &[]),
                 Action::WriteReads => assert_action(*action, &[ReadChapterRead, WriteChapterRead], &[]),
                 Action::EditPermissions => assert_action(*action, &[ReadPermissions, WritePermissions], &[]),
-                Action::Migrate => assert_action(*action, &[WriteSeries, UploadChapter], &[]),
             }
         }
     }
