@@ -38,7 +38,7 @@ Manax is split into four repositories:
 ## Using it
 
 The crate is not published on crates.io: the other repositories depend on it by path, cloned beside them. The four
-repositories are released together under the same version; check out the same release tag (`v0.2.0`, for example) in each.
+repositories are released together under the same version; check out the same release tag (`v0.3.0`, for example) in each.
 
 ```toml
 [dependencies]
