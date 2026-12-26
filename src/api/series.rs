@@ -1,4 +1,5 @@
 use crate::ErrorCode;
+use crate::dto::chapter::LatestChapterDto;
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
@@ -22,6 +23,12 @@ impl ManaxApi {
     /// The ids of the visible series passing every filter.
     pub async fn search_series(&self, search: &Search) -> Result<Vec<i64>, ApiError> {
         self.post_json("api/series/search", search).await
+    }
+
+    /// The `count` visible series that got a chapter last, the newest first; series without chapters are left out.
+    pub async fn latest_chapters(&self, count: u32) -> Result<Vec<LatestChapterDto>, ApiError> {
+        self.get_json(&format!("api/series/latest-chapters?count={count}"))
+            .await
     }
 
     /// Returns the id of the new serie. Refused with `InvalidSerieData` for a blank title, `NoSavePointAvailable`
