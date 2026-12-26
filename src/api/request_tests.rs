@@ -14,7 +14,7 @@ use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
 use crate::dto::batch::{
     MAX_BATCH_DELETE, SeriesCategoriesDto, SeriesDeleteDto, SeriesEditDto, SeriesRankDto, SeriesReadDto,
 };
-use crate::dto::chapter::ChapterTitleDto;
+use crate::dto::chapter::{ChapterTitleDto, LatestChapterDto};
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
 use crate::dto::library::{LibraryCreateDto, LibraryUpdateDto};
@@ -86,6 +86,7 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
                     r#"{"failed":[]}"#
                 }
                 path if path.starts_with("/api/me/history?") => "[]",
+                path if path.starts_with("/api/series/latest-chapters?") => r#"[{"serieId":3,"number":12}]"#,
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
                 "/api/backup/settings" => "null",
                 "/api/backup/status" => {
@@ -404,6 +405,23 @@ async fn deletions_send_no_body() {
     check!(api.close_chapter_issue(5), "/api/issues/chapters/reported/5");
     check!(api.close_serie_issue(5), "/api/issues/series/reported/5");
     check!(api.delete_serie(5), "/api/series/5");
+}
+
+#[tokio::test]
+async fn the_latest_chapters_are_asked_by_count() {
+    let (api, mut requests) = recording_server().await;
+    let latest = api.latest_chapters(8).await.unwrap();
+    assert_eq!(
+        latest,
+        [LatestChapterDto {
+            serie_id: 3,
+            number: 12
+        }]
+    );
+    assert_eq!(
+        requests.recv().await.unwrap(),
+        sent("GET", "/api/series/latest-chapters?count=8", NO_BODY)
+    );
 }
 
 #[tokio::test]

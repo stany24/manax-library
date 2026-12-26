@@ -17,6 +17,16 @@ pub struct ChapterDto {
     pub last_modification: DateTime<Utc>,
 }
 
+/// A serie in the order of the chapter it got last (`api/series/latest-chapters`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct LatestChapterDto {
+    pub serie_id: i64,
+    /// The number of its chapter added last; of chapters added together, the furthest.
+    pub number: u32,
+}
+
 /// The fields of an upload's form, next to the cbz (zip of the pages) sent as `file`.
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
