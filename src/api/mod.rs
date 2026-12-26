@@ -1,5 +1,6 @@
 mod auth;
 mod backup;
+mod batch;
 mod cache;
 mod categories;
 mod chapters;
@@ -45,6 +46,8 @@ pub use error::ApiError;
 use crate::dto::user::{TokenRefreshRequestDto, UserDto, UserLoginDto, UserLoginResultDto};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
+/// For a batch over many series: the server waits for busy folders and removes files.
+const BATCH_TIMEOUT: Duration = Duration::from_secs(60);
 /// For the calls that walk the files of a save point.
 const MEASURE_TIMEOUT: Duration = Duration::from_secs(300);
 /// Pages and posters are larger, and the server reads them out of an archive.

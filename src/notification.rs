@@ -72,6 +72,7 @@ pub enum NotificationType {
 
     ReadCreated = 60,
     ReadDeleted = 61,
+    ReadsChanged = 62,
 
     ReportedChapterIssueCreated = 70,
     ReportedChapterIssueDeleted = 71,
@@ -135,6 +136,7 @@ impl NotificationType {
         Self::UserDeleted,
         Self::ReadCreated,
         Self::ReadDeleted,
+        Self::ReadsChanged,
         Self::ReportedChapterIssueCreated,
         Self::ReportedChapterIssueDeleted,
         Self::ReportedSerieIssueCreated,
@@ -197,6 +199,8 @@ pub enum Notification {
     ReadCreated(ReadDto),
     /// The id of the chapter.
     ReadDeleted(i64),
+    /// Many reads of the user changed at once, in these series: the client loads its reads again.
+    ReadsChanged(Vec<i64>),
 
     ReportedChapterIssueCreated(IssueChapterReportedDto),
     ReportedChapterIssueDeleted(i64),
@@ -259,6 +263,7 @@ impl Notification {
             Self::UserDeleted(_) => T::UserDeleted,
             Self::ReadCreated(_) => T::ReadCreated,
             Self::ReadDeleted(_) => T::ReadDeleted,
+            Self::ReadsChanged(_) => T::ReadsChanged,
             Self::ReportedChapterIssueCreated(_) => T::ReportedChapterIssueCreated,
             Self::ReportedChapterIssueDeleted(_) => T::ReportedChapterIssueDeleted,
             Self::ReportedSerieIssueCreated(_) => T::ReportedSerieIssueCreated,
@@ -320,6 +325,7 @@ mod tests {
         ("UserDeleted", 52),
         ("ReadCreated", 60),
         ("ReadDeleted", 61),
+        ("ReadsChanged", 62),
         ("ReportedChapterIssueCreated", 70),
         ("ReportedChapterIssueDeleted", 71),
         ("ReportedSerieIssueCreated", 72),
@@ -390,6 +396,7 @@ mod tests {
             }
             "AutomaticChapterIssuesChanged" => json!(0),
             "AutomaticSerieIssuesChanged" => json!(5),
+            "ReadsChanged" => json!([7, 8]),
             "TagCreated" | "TagUpdated" => tag,
             "PersonCreated" | "PersonUpdated" => person,
             "PersonRoleCreated" | "PersonRoleUpdated" => json!({"id": 2, "name": "Author"}),
@@ -411,7 +418,7 @@ mod tests {
 
     #[test]
     fn every_type_exists_with_its_number() {
-        assert_eq!(TYPES.len(), 47);
+        assert_eq!(TYPES.len(), 48);
         let all: Vec<i32> = NotificationType::ALL.iter().map(|kind| *kind as i32).collect();
         assert_eq!(all, TYPES.iter().map(|(_, number)| *number).collect::<Vec<_>>());
         for &(name, number) in TYPES {

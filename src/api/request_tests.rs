@@ -11,6 +11,9 @@ use tokio::sync::mpsc;
 use super::{ManaxApi, Tokens};
 use crate::dto::age_rating::{AgeRatingCreateDto, AgeRatingUpdateDto};
 use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
+use crate::dto::batch::{
+    MAX_BATCH_DELETE, SeriesCategoriesDto, SeriesDeleteDto, SeriesEditDto, SeriesRankDto, SeriesReadDto,
+};
 use crate::dto::chapter::ChapterTitleDto;
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
@@ -78,6 +81,10 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
             let body = &request[head_end..head_end + length];
             let answer = match path.as_str() {
                 "/api/series/search" => "[7]",
+                path if path.ends_with("/batch/delete") => r#"{"failed":[{"serieId":2,"code":11}]}"#,
+                path if path.contains("/batch/") || path.ends_with("/series") && path.starts_with("/api/me/") => {
+                    r#"{"failed":[]}"#
+                }
                 path if path.starts_with("/api/me/history?") => "[]",
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
                 "/api/backup/settings" => "null",
@@ -217,6 +224,63 @@ async fn posts_without_an_id_send_the_body() {
         requests.recv().await.unwrap(),
         sent("POST", "/api/me/ranks", Some(&rank))
     );
+}
+
+#[tokio::test]
+async fn batches_post_the_series_and_read_the_failures() {
+    let (api, mut requests) = recording_server().await;
+    macro_rules! check {
+        ($call:expr, $path:expr, $body:expr) => {
+            assert!($call.await.unwrap().is_empty(), "{}", $path);
+            assert_eq!(requests.recv().await.unwrap(), sent("POST", $path, Some($body)));
+        };
+    }
+    let serie_ids = vec![1, 2];
+    check!(
+        api.mark_series(&serie_ids, true),
+        "/api/me/reads/series",
+        &SeriesReadDto {
+            serie_ids: serie_ids.clone(),
+            read: true,
+        }
+    );
+    let edit = SeriesEditDto {
+        serie_ids: serie_ids.clone(),
+        add_tag_ids: vec![3],
+        ..SeriesEditDto::default()
+    };
+    check!(api.edit_series(&edit), "/api/series/batch/edit", &edit);
+    let categories = SeriesCategoriesDto {
+        serie_ids: serie_ids.clone(),
+        add_category_ids: vec![3],
+        remove_category_ids: vec![4],
+    };
+    check!(
+        api.categorize_series(&categories),
+        "/api/me/categories/series",
+        &categories
+    );
+    check!(
+        api.rank_series(&serie_ids, None),
+        "/api/me/ranks/series",
+        &SeriesRankDto {
+            serie_ids: serie_ids.clone(),
+            rank_id: None,
+        }
+    );
+
+    // More than the route takes goes in several requests, whose failures are put together.
+    let many: Vec<i64> = (0..=MAX_BATCH_DELETE as i64).collect();
+    assert_eq!(api.delete_series(&many).await.unwrap().len(), 2);
+    for ids in many.chunks(MAX_BATCH_DELETE) {
+        let body = SeriesDeleteDto {
+            serie_ids: ids.to_vec(),
+        };
+        assert_eq!(
+            requests.recv().await.unwrap(),
+            sent("POST", "/api/series/batch/delete", Some(&body))
+        );
+    }
 }
 
 #[tokio::test]
