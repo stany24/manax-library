@@ -28,6 +28,7 @@ use crate::dto::permission::Permission;
 use crate::logging::LogName;
 use crate::notification::SILENCE_LIMIT;
 use bytes::Bytes;
+use chrono::{DateTime, Utc};
 use reqwest::header::HeaderValue;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -92,6 +93,17 @@ pub struct ManaxApi {
     busy_delay: Duration,
     /// `notification::SILENCE_LIMIT`, shorter in tests.
     silence_limit: Duration,
+}
+
+/// The dates of an upload's form, those that are given.
+fn date_fields(
+    creation: Option<DateTime<Utc>>,
+    last_modification: Option<DateTime<Utc>>,
+) -> impl Iterator<Item = (&'static str, String)> {
+    let dates = [("Creation", creation), ("LastModification", last_modification)];
+    dates
+        .into_iter()
+        .filter_map(|(name, date)| Some((name, date?.to_rfc3339())))
 }
 
 impl ManaxApi {
@@ -282,12 +294,7 @@ impl ManaxApi {
         if let Some(title) = &chapter.title {
             fields.push(("Title", title.clone()));
         }
-        if let Some(date) = chapter.creation {
-            fields.push(("Creation", date.to_rfc3339()));
-        }
-        if let Some(date) = chapter.last_modification {
-            fields.push(("LastModification", date.to_rfc3339()));
-        }
+        fields.extend(date_fields(chapter.creation, chapter.last_modification));
         self.post_archive(path, &fields, archive).await
     }
 

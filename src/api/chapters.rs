@@ -4,7 +4,7 @@ use crate::dto::chapter::{
     ChapterDto, ChapterTitleDto, NewChapterDto, NewSpecialChapterDto, PageSizeDto, SpecialChapterUpdateDto,
 };
 
-use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi};
+use super::{ARCHIVE_TIMEOUT, ApiError, ManaxApi, date_fields};
 
 impl ManaxApi {
     /// Adds a chapter from its cbz, whose pages must match the server settings (`InvalidChapterData`).
@@ -27,6 +27,7 @@ impl ManaxApi {
         if let Some(after) = chapter.after {
             fields.push(("After", after.to_string()));
         }
+        fields.extend(date_fields(chapter.creation, chapter.last_modification));
         self.post_archive("api/chapters/specials", &fields, archive.into())
             .await
     }
