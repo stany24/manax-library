@@ -59,13 +59,14 @@ impl ChapterProgress {
 /// Where a user is in a serie, by chapter id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadingPosition {
-    /// The chapter read last (ties go to the higher number), `None` when the serie was never started.
+    /// The chapter read last (ties go to the furthest), `None` when the serie was never started.
     pub last_read: Option<i64>,
     /// The chapter to continue with, `None` when every chapter is finished.
     pub next: Option<i64>,
 }
 
-/// The one rule for where a user is in a serie. `chapters` are the serie's, ordered by number.
+/// The one rule for where a user is in a serie. `chapters` are the serie's, in the order of their
+/// [place](super::chapter::ChapterPlace): a special chapter is continued with like any other.
 ///
 /// The chapter to continue with is the one read last when it is not finished, else the first unfinished one after
 /// it, else the first unfinished one before it. A serie never started continues with its first chapter.

@@ -14,7 +14,7 @@ use crate::dto::backup::{BackupSettingsUpdateDto, BackupStatusDto};
 use crate::dto::batch::{
     MAX_BATCH_DELETE, SeriesCategoriesDto, SeriesDeleteDto, SeriesEditDto, SeriesRankDto, SeriesReadDto,
 };
-use crate::dto::chapter::{ChapterTitleDto, LatestChapterDto};
+use crate::dto::chapter::{ChapterTitleDto, LatestChapterDto, SpecialChapterUpdateDto};
 use crate::dto::feature::{Feature, FeatureType};
 use crate::dto::issue::{IssueChapterReportedCreateDto, IssueSerieReportedCreateDto};
 use crate::dto::library::{LibraryCreateDto, LibraryUpdateDto};
@@ -308,6 +308,15 @@ async fn updates_put_the_body() {
     );
     let titles = [ChapterTitleDto { id: 5, title: None }];
     check!(api.set_chapter_titles(&titles), "/api/chapters/titles", &titles);
+    let special = SpecialChapterUpdateDto {
+        title: "Bonus".into(),
+        after: Some(12),
+    };
+    check!(
+        api.update_special_chapter(1 << 30, &special),
+        "/api/chapters/specials/1073741824",
+        &special
+    );
     let features = [Feature {
         key: FeatureType::Ranks,
         value: true,
