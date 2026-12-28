@@ -116,7 +116,7 @@ impl Permission {
     ///
     /// Not in this table, because the feature gates without a permission of its own: `Banners` (on top of
     /// `ReadSeries` and `UploadChapter`), `RelatedSeries` (on top of `WriteSeries`), `SourcePlugins` (behind the
-    /// owner), `Persons` as "series carry credits" and `AgeRating` as visibility. Those stay explicit checks.
+    /// owner), `SpecialChapters` (on top of the permissions of the chapters), `Persons` as "series carry credits" and `AgeRating` as visibility. Those stay explicit checks.
     pub fn features(self) -> &'static [FeatureType] {
         use Permission::*;
         match self {

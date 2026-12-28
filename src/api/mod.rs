@@ -274,22 +274,35 @@ impl ManaxApi {
         .await
     }
 
-    /// No timeout: a chapter takes as long as the link needs.
     async fn post_chapter(&self, path: &str, chapter: &NewChapterDto, archive: Bytes) -> Result<(), ApiError> {
+        let mut fields = vec![
+            ("SerieId", chapter.serie_id.to_string()),
+            ("Number", chapter.number.to_string()),
+        ];
+        if let Some(title) = &chapter.title {
+            fields.push(("Title", title.clone()));
+        }
+        if let Some(date) = chapter.creation {
+            fields.push(("Creation", date.to_rfc3339()));
+        }
+        if let Some(date) = chapter.last_modification {
+            fields.push(("LastModification", date.to_rfc3339()));
+        }
+        self.post_archive(path, &fields, archive).await
+    }
+
+    /// No timeout: a chapter takes as long as the link needs.
+    async fn post_archive(
+        &self,
+        path: &str,
+        fields: &[(&'static str, String)],
+        archive: Bytes,
+    ) -> Result<(), ApiError> {
         let url = self.url(path)?;
         self.send_form(&Method::POST, &url, |http| {
-            let mut form = Form::new()
-                .text("SerieId", chapter.serie_id.to_string())
-                .text("Number", chapter.number.to_string());
-            if let Some(title) = &chapter.title {
-                form = form.text("Title", title.clone());
-            }
-            if let Some(date) = chapter.creation {
-                form = form.text("Creation", date.to_rfc3339());
-            }
-            if let Some(date) = chapter.last_modification {
-                form = form.text("LastModification", date.to_rfc3339());
-            }
+            let form = fields
+                .iter()
+                .fold(Form::new(), |form, (name, value)| form.text(*name, value.clone()));
             // Shared between the attempts, not copied.
             let part = Part::stream(archive.clone()).file_name("chapter.cbz");
             http.post(url.clone()).multipart(form.part("file", part))

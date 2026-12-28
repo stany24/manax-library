@@ -91,6 +91,7 @@ pub struct SerieDto {
     pub relations: Vec<SerieRelationDto>,
     #[serde(default)]
     pub similar_serie_ids: Vec<i64>,
+    /// Special chapters included, with the `SpecialChapters` feature.
     pub chapter_count: i32,
 }
 

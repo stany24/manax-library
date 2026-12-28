@@ -22,6 +22,8 @@ pub enum FeatureType {
     SourcePlugins = 9,
     /// The server's web UI at `/web`.
     WebUi = 10,
+    /// Special chapters: the bonus scenes of a volume or a season, apart from the numbered chapters.
+    SpecialChapters = 11,
 }
 
 impl FeatureType {
@@ -37,6 +39,7 @@ impl FeatureType {
         FeatureType::Banners,
         FeatureType::SourcePlugins,
         FeatureType::WebUi,
+        FeatureType::SpecialChapters,
     ];
 
     pub fn from_code(code: i32) -> Option<Self> {
@@ -61,7 +64,7 @@ mod tests {
         for (code, feature) in FeatureType::ALL.iter().enumerate() {
             assert_eq!(FeatureType::from_code(code as i32), Some(*feature));
         }
-        assert_eq!(FeatureType::from_code(11), None);
+        assert_eq!(FeatureType::from_code(12), None);
         assert_eq!(FeatureType::from_code(-1), None);
     }
 
