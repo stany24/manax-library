@@ -95,6 +95,9 @@ pub struct NewSpecialChapterDto {
     pub after: Option<u32>,
     /// Not blank: it stands for the number.
     pub title: String,
+    /// The dates of a chapter that existed elsewhere, as in [`NewChapterDto`].
+    pub creation: Option<DateTime<Utc>>,
+    pub last_modification: Option<DateTime<Utc>>,
 }
 
 /// The title and place a special chapter takes, its file left as it is.
