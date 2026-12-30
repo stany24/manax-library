@@ -31,7 +31,7 @@ Manax is split into four repositories:
 - **Shared rules**, so that server and client agree: the password rule and generator, reading modes and double
   pages, volume ranges, where to continue reading, related series.
 - **Source plugins** (`dto::source`): the file format of the metadata sources. Plugins are data, never code: the client runs
-  them. Those for AniList, MangaDex and MangaUpdates are in [manax-sources](https://git.stan-gouvernon.ch/Stany24/manax-sources).
+  them. None is provided: each owner writes their own.
 - **Log files** (`logging`): daily log files, with an anonymized copy that hides titles, paths and addresses,
   except in error messages, written as they are.
 
