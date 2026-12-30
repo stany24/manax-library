@@ -26,7 +26,9 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use tokio_rustls::rustls::crypto::{CryptoProvider, aws_lc_rs, verify_tls12_signature, verify_tls13_signature};
 use tokio_rustls::rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use tokio_rustls::rustls::{CertificateError, ClientConfig, DigitallySignedStruct, Error as TlsError, SignatureScheme};
+use tokio_rustls::rustls::{
+    CertificateError, CipherSuite, ClientConfig, DigitallySignedStruct, Error as TlsError, SignatureScheme,
+};
 
 use super::{PROTOCOL_VERSION, VERSION_HEADER};
 use crate::dto::backup::BackupError;
@@ -139,6 +141,34 @@ impl ServerCertVerifier for Pinned {
     }
 }
 
+/// Whether this processor has instructions for AES.
+fn has_aes() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    let has = std::arch::is_x86_feature_detected!("aes");
+    #[cfg(target_arch = "aarch64")]
+    let has = std::arch::is_aarch64_feature_detected!("aes");
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    let has = false;
+    has
+}
+
+/// The ciphers, the preferred first: the backup server takes the first it knows. Without instructions for AES (a
+/// Raspberry Pi 4), ChaCha20 is several times faster, and as safe.
+fn provider(aes: bool) -> CryptoProvider {
+    let mut provider = aws_lc_rs::default_provider();
+    if !aes {
+        provider.cipher_suites.sort_by_key(|suite| {
+            !matches!(
+                suite.suite(),
+                CipherSuite::TLS13_CHACHA20_POLY1305_SHA256
+                    | CipherSuite::TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+                    | CipherSuite::TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+            )
+        });
+    }
+    provider
+}
+
 /// One connection to a backup server. `B` is the type of the request bodies.
 pub struct Connection<B> {
     sender: SendRequest<B>,
@@ -154,7 +184,7 @@ where
 {
     /// `address` is `host:port`; `fingerprint` is taken with or without colons, in either case.
     pub async fn connect(address: &str, key: &str, fingerprint: &str) -> Result<Self, ClientError> {
-        let provider = Arc::new(aws_lc_rs::default_provider());
+        let provider = Arc::new(provider(has_aes()));
         let verifier = Pinned {
             expected: normalized(fingerprint),
             provider: provider.clone(),
