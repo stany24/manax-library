@@ -15,7 +15,8 @@
 //! | `GET` [`DELETED`]`?`[`DeletedFileNameDto`] | | the bytes, `Range` honoured |
 //!
 //! The last two are for a restore, which only the backup program asks: an older one answers them `404`, and the main
-//! server does not use them, so they did not raise [`PROTOCOL_VERSION`].
+//! server does not use them, so they did not raise [`PROTOCOL_VERSION`]. Neither did [`SendFileDto::changed`]: an older
+//! backup server ignores it, and an older main server leaves it out.
 //!
 //! Sending resumes: the backup server keeps the bytes of an interrupted send, by the SHA-256 of the whole content, and
 //! the sender asks [`UPLOADS`] how many it has to set `offset`. Once `size` bytes are held they are checked against the
@@ -126,6 +127,10 @@ pub struct SendFileDto {
     pub size: u64,
     #[serde(with = "date")]
     pub modified: DateTime<Utc>,
+    /// When the system of the main server saw the file change or be put there. Unlike `modified` nothing sets it, so a
+    /// file copied with its own date still tells when it came. None where the system does not say.
+    #[serde(default, with = "date::option")]
+    pub changed: Option<DateTime<Utc>>,
     pub sha256: String,
     /// Where in the file the body starts.
     pub offset: u64,
@@ -251,14 +256,17 @@ mod tests {
             path: "persons/4".into(),
             size: 5,
             modified: date(),
+            changed: Some(date()),
             sha256: HASH.into(),
             offset: 2,
         };
-        assert_eq!(
-            serde_json::to_value(&file).unwrap(),
-            json!({"savePoint": null, "path": "persons/4", "size": 5, "modified": "2026-12-16T10:20:30.123456789Z",
-                "sha256": HASH, "offset": 2})
-        );
+        let mut sent = json!({"savePoint": null, "path": "persons/4", "size": 5,
+            "modified": "2026-12-16T10:20:30.123456789Z", "changed": "2026-12-16T10:20:30.123456789Z", "sha256": HASH,
+            "offset": 2});
+        assert_eq!(serde_json::to_value(&file).unwrap(), sent);
+        // As an older main server sends it.
+        sent.as_object_mut().unwrap().remove("changed");
+        assert_eq!(serde_json::from_value::<SendFileDto>(sent).unwrap().changed, None);
         assert_eq!(file.name().path, "persons/4");
         let snapshot = SendSnapshotDto {
             taken: date(),
