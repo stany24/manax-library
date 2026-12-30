@@ -27,7 +27,7 @@ use crate::dto::save_point::{DirectoryRequestDto, SavePointCreateDto};
 use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieRelationDto, SerieRelationType, SerieUpdateDto, Status};
 use crate::dto::setting::{ArchiveFormat, ImageFormat, SettingsDataDto};
-use crate::dto::source::{BUNDLED, SourceDefinition};
+use crate::dto::source::SourceDefinition;
 use crate::dto::tag::{TagCreateDto, TagUpdateDto};
 use crate::dto::user::{UserCreateDto, UserRole, UserUpdateDto};
 use crate::dto::user_category::{UserCategoryCreateDto, UserCategoryUpdateDto};
@@ -147,7 +147,13 @@ async fn creations_post_the_body_and_read_the_new_id() {
     check!(api.create_rank(&rank), "/api/ranks", &rank);
     let category = UserCategoryCreateDto::default();
     check!(api.create_category(&category), "/api/me/categories", &category);
-    let plugin = SourceDefinition::parse(BUNDLED[0]).unwrap();
+    let plugin = SourceDefinition::parse(
+        r#"{"key": "test", "name": "Test", "hosts": ["api.example.org"],
+            "search": {"request": {"url": "https://api.example.org/search?q=${query}"},
+                       "results": {"path": "results"}, "id": {"path": "id"}, "title": {"path": "title"}},
+            "serie": {"request": {"url": "https://api.example.org/series/${id}"}}}"#,
+    )
+    .unwrap();
     check!(api.create_source_plugin(&plugin), "/api/source-plugins", &plugin);
     let library = LibraryCreateDto {
         name: "Manga".into(),

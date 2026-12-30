@@ -11,13 +11,6 @@ use serde_json::Value;
 use crate::dto::serie::{SerieRelationType, Status};
 use crate::json_path::JsonPath;
 
-/// The plugins a server starts with, when it has none.
-pub const BUNDLED: [&str; 3] = [
-    include_str!("../../sources/anilist.json"),
-    include_str!("../../sources/mangadex.json"),
-    include_str!("../../sources/mangaupdates.json"),
-];
-
 /// The longest key of a plugin, in characters.
 pub const MAX_KEY_LENGTH: usize = 50;
 /// The longest name of a plugin, in characters.
@@ -533,21 +526,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_bundled_plugins_are_valid() {
-        let keys: Vec<String> = BUNDLED
-            .iter()
-            .map(|text| {
-                SourceDefinition::parse(text)
-                    .unwrap_or_else(|error| panic!("{error}"))
-                    .key
-            })
-            .collect();
-        assert_eq!(keys, ["anilist", "mangadex", "mangaupdates"]);
-    }
-
-    #[test]
     fn round_trips_as_json() {
-        let definition = SourceDefinition::parse(BUNDLED[0]).unwrap();
+        let definition = check(|_| {}).unwrap();
         let text = serde_json::to_string(&definition).unwrap();
         assert_eq!(SourceDefinition::parse(&text).unwrap(), definition);
     }
