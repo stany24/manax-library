@@ -87,6 +87,7 @@ async fn recording_server() -> (Arc<ManaxApi>, mpsc::UnboundedReceiver<Recorded>
                 }
                 path if path.starts_with("/api/me/history?") => "[]",
                 path if path.starts_with("/api/series/latest-chapters?") => r#"[{"serieId":3,"number":12}]"#,
+                path if path.starts_with("/api/me/continue-reading?") => "[]",
                 "/api/filesystem" => r#"{"path":"/data","parent":"/","directories":[]}"#,
                 "/api/backup/settings" => "null",
                 "/api/backup/status" => {
@@ -425,7 +426,7 @@ async fn deletions_send_no_body() {
 #[tokio::test]
 async fn the_latest_chapters_are_asked_by_count() {
     let (api, mut requests) = recording_server().await;
-    let latest = api.latest_chapters(8).await.unwrap();
+    let latest = api.latest_chapters(8, None).await.unwrap();
     assert_eq!(
         latest,
         [LatestChapterDto {
@@ -437,6 +438,23 @@ async fn the_latest_chapters_are_asked_by_count() {
         requests.recv().await.unwrap(),
         sent("GET", "/api/series/latest-chapters?count=8", NO_BODY)
     );
+    api.latest_chapters(8, Some(12)).await.unwrap();
+    assert_eq!(
+        requests.recv().await.unwrap(),
+        sent("GET", "/api/series/latest-chapters?count=8&maxAgeRating=12", NO_BODY)
+    );
+}
+
+#[tokio::test]
+async fn continue_reading_is_asked_by_count() {
+    let (api, mut requests) = recording_server().await;
+    for (max_age_rating, path) in [
+        (None, "/api/me/continue-reading?count=5"),
+        (Some(0), "/api/me/continue-reading?count=5&maxAgeRating=0"),
+    ] {
+        assert!(api.continue_reading(5, max_age_rating).await.unwrap().is_empty());
+        assert_eq!(requests.recv().await.unwrap(), sent("GET", path, NO_BODY));
+    }
 }
 
 #[tokio::test]
