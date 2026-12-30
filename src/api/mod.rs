@@ -566,6 +566,14 @@ fn with_query(path: &str, pairs: &[(&str, &str)]) -> Result<String, ApiError> {
     Ok(format!("{path}?{}", url.query().unwrap_or_default()))
 }
 
+/// `path`, which has a query already, with `maxAgeRating` added when there is a maximum.
+fn with_max_age_rating(path: String, max_age_rating: Option<i32>) -> String {
+    match max_age_rating {
+        Some(value) => format!("{path}&maxAgeRating={value}"),
+        None => path,
+    }
+}
+
 /// The server address is left out: the log files are attached to bug reports. The query may name a folder, so it is a
 /// `LogName`.
 fn log_failure(method: &Method, url: &Url, error: &ApiError) {

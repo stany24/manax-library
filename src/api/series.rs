@@ -4,7 +4,7 @@ use crate::dto::search::Search;
 use crate::dto::serie::{SerieCreateDto, SerieDto, SerieRelationDto, SerieUpdateDto};
 use crate::dto::serie_link::{SerieLinkCandidateDto, SerieLinkDto};
 
-use super::{ApiError, ManaxApi, with_query};
+use super::{ApiError, ManaxApi, with_max_age_rating, with_query};
 
 impl ManaxApi {
     pub async fn serie_ids(&self) -> Result<Vec<i64>, ApiError> {
@@ -26,9 +26,16 @@ impl ManaxApi {
     }
 
     /// The `count` visible series that got a chapter last, the newest first; series without chapters are left out.
-    pub async fn latest_chapters(&self, count: u32) -> Result<Vec<LatestChapterDto>, ApiError> {
-        self.get_json(&format!("api/series/latest-chapters?count={count}"))
-            .await
+    ///
+    /// `max_age_rating` is the `value` of an age rating, not its id: series rated above it are left out before the count
+    /// applies, unrated ones stay. It only narrows what the user may see, never widens it.
+    pub async fn latest_chapters(
+        &self,
+        count: u32,
+        max_age_rating: Option<i32>,
+    ) -> Result<Vec<LatestChapterDto>, ApiError> {
+        let path = format!("api/series/latest-chapters?count={count}");
+        self.get_json(&with_max_age_rating(path, max_age_rating)).await
     }
 
     /// Returns the id of the new serie. Refused with `InvalidSerieData` for a blank title, `NoSavePointAvailable`

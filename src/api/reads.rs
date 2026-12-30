@@ -2,7 +2,7 @@ use crate::dto::read::{ContinueReadingDto, ReadCreateDto, ReadDto, SerieProgress
 use crate::dto::stats::{ServerStatsDto, UserStatsDto};
 use reqwest::Method;
 
-use super::{ApiError, MEASURE_TIMEOUT, ManaxApi, log_failure, read_json};
+use super::{ApiError, MEASURE_TIMEOUT, ManaxApi, log_failure, read_json, with_max_age_rating};
 
 impl ManaxApi {
     /// The reads of the signed-in user in a serie, one per chapter started.
@@ -32,8 +32,16 @@ impl ManaxApi {
     }
 
     /// The series the signed-in user is reading, last read first; the server takes `count` from 1 to 100.
-    pub async fn continue_reading(&self, count: u32) -> Result<Vec<ContinueReadingDto>, ApiError> {
-        self.get_json(&format!("api/me/continue-reading?count={count}")).await
+    ///
+    /// `max_age_rating` is the `value` of an age rating, not its id: series rated above it are left out before the count
+    /// applies, unrated ones stay. It only narrows what the user may see, never widens it.
+    pub async fn continue_reading(
+        &self,
+        count: u32,
+        max_age_rating: Option<i32>,
+    ) -> Result<Vec<ContinueReadingDto>, ApiError> {
+        let path = format!("api/me/continue-reading?count={count}");
+        self.get_json(&with_max_age_rating(path, max_age_rating)).await
     }
 
     /// How far the signed-in user is in each serie they started.
