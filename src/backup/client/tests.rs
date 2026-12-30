@@ -149,6 +149,15 @@ async fn another_invalid_certificate_is_not_a_wrong_fingerprint() {
     assert!(matches!(handshake_failure(error), ClientError::Fingerprint));
 }
 
+#[test]
+fn chacha20_comes_first_without_aes_instructions() {
+    let suites = |aes| -> Vec<CipherSuite> { provider(aes).cipher_suites.iter().map(|suite| suite.suite()).collect() };
+    assert_eq!(suites(true)[0], CipherSuite::TLS13_AES_256_GCM_SHA384);
+    assert_eq!(suites(false)[0], CipherSuite::TLS13_CHACHA20_POLY1305_SHA256);
+    // Only the order changes.
+    assert_eq!(suites(true).len(), suites(false).len());
+}
+
 #[tokio::test]
 async fn a_wrong_key_is_refused() {
     let (address, fingerprint) = stand_in().await;
