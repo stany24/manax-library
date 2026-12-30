@@ -181,6 +181,9 @@ pub struct SearchSpec {
     pub alternative_titles: Vec<Selector>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub year: Option<Selector>,
+    /// The URL of an image, small if the source has one: shown when the user picks among the entries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub poster: Option<Selector>,
 }
 
 /// The fields of a serie, each optional: a plugin imports what it reads.
@@ -360,6 +363,9 @@ impl SourceDefinition {
         }
         if let Some(year) = &self.search.year {
             check_selector(year, format, "search.year")?;
+        }
+        if let Some(poster) = &self.search.poster {
+            check_selector(poster, format, "search.poster")?;
         }
         self.check_serie()?;
         if let Some(person) = &self.person {
@@ -558,6 +564,16 @@ mod tests {
         let definition = check(|_| {}).unwrap();
         assert_eq!(definition.min_interval_ms, 1000);
         assert!(definition.person.is_none());
+    }
+
+    #[test]
+    fn a_search_may_read_a_poster() {
+        let poster = |selector: Value| check(|v| v["search"]["poster"] = selector);
+        let template = "https://img.example.org/${id}/${value}";
+        let definition = poster(serde_json::json!({"path": "cover", "template": template})).unwrap();
+        assert_eq!(definition.search.poster.unwrap().template.as_deref(), Some(template));
+        assert!(poster(serde_json::json!({"css": "img"})).is_err());
+        assert!(poster(serde_json::json!({"path": "cover", "template": "${query}"})).is_err());
     }
 
     #[test]
