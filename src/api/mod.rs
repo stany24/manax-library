@@ -318,6 +318,10 @@ impl ManaxApi {
     }
 
     /// Sends a form, again while the server is busy. A form is consumed by its request: built again for each.
+    ///
+    /// The server refuses an access token before it reads the form, then closes the connection: the client may lose it
+    /// while still sending, the refusal unread. So a lost connection has the token tried by a small call, which renews
+    /// it if it was refused, and the form is sent once more if it was renewed.
     async fn send_form(
         &self,
         method: &Method,
@@ -325,8 +329,23 @@ impl ManaxApi {
         request: impl Fn(&Client) -> RequestBuilder,
     ) -> Result<(), ApiError> {
         let mut retries = 0;
+        let mut token_tried = false;
         loop {
+            let (_, generation) = self.current_token()?;
             match self.send_authorized(&request).await {
+                Err(ApiError::Unreachable) if !token_tried => {
+                    token_tried = true;
+                    let tried = self.my_permissions().await;
+                    if let Err(error) = tried
+                        && error.is_authentication_lost()
+                    {
+                        return Err(error);
+                    }
+                    if self.current_token()?.1 == generation {
+                        log_failure(method, url, &ApiError::Unreachable);
+                        return Err(ApiError::Unreachable);
+                    }
+                }
                 Err(error) if error.status() == Some(StatusCode::SERVICE_UNAVAILABLE) && retries < BUSY_RETRIES => {
                     retries += 1;
                     tokio::time::sleep(jittered(self.busy_delay)).await;
@@ -818,6 +837,77 @@ mod tests {
             assert!(request.contains("\r\n\r\narchive\r\n"), "{request}");
             assert!(request.contains("content-length: "), "{request}");
         }
+    }
+
+    /// Answers each connection with the next of `responses` once the head of its request is read, or closes it unanswered
+    /// when there is none, sending the first line of the request on.
+    async fn closing_server(responses: Vec<Option<String>>) -> (ManaxApi, mpsc::UnboundedReceiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api = ManaxApi::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        api.set_tokens(tokens("refresh"));
+        let (sender, receiver) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            for response in responses {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut buffer = [0; 1024];
+                while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    let read = stream.read(&mut buffer).await.unwrap();
+                    assert!(read > 0, "request cut short");
+                    request.extend_from_slice(&buffer[..read]);
+                }
+                let request = String::from_utf8_lossy(&request);
+                sender.send(request.lines().next().unwrap().to_owned()).unwrap();
+                if let Some(response) = response {
+                    stream.write_all(response.as_bytes()).await.unwrap();
+                    stream.shutdown().await.unwrap();
+                    // The rest of the request, for the answer not to be lost with it.
+                    while stream.read(&mut buffer).await.is_ok_and(|read| read > 0) {}
+                }
+            }
+        });
+        (api, receiver)
+    }
+
+    fn answer(status: &str, body: &str) -> Option<String> {
+        let length = body.len();
+        Some(format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
+        ))
+    }
+
+    const SENT: &str = "POST /api/chapters HTTP/1.1";
+    const TRIED: &str = "GET /api/me/permissions HTTP/1.1";
+    const RENEWED: &str = "POST /api/auth/refresh HTTP/1.1";
+
+    #[tokio::test]
+    async fn an_upload_cut_by_the_refusal_of_its_token_is_sent_again() {
+        let renewed = r#"{"accessToken":"new","refreshToken":"next","user":{"id":1,"username":"a","role":1,"ageRatingId":1,"creation":"2026-12-31T00:00:00Z"}}"#;
+        let (api, mut requests) = closing_server(vec![
+            None,
+            answer("401 Unauthorized", "122"),
+            answer("200 OK", renewed),
+            answer("200 OK", "[]"),
+            answer("202 Accepted", ""),
+        ])
+        .await;
+        let chapter = crate::dto::chapter::NewChapterDto::default();
+        api.upload_chapter(&chapter, &b"archive"[..]).await.unwrap();
+        for expected in [SENT, TRIED, RENEWED, TRIED, SENT] {
+            assert_eq!(requests.recv().await.unwrap(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_upload_cut_with_a_token_still_good_is_not_sent_again() {
+        let (api, mut requests) = closing_server(vec![None, answer("200 OK", "[]")]).await;
+        let chapter = crate::dto::chapter::NewChapterDto::default();
+        let error = api.upload_chapter(&chapter, &b"archive"[..]).await.unwrap_err();
+        assert!(matches!(error, ApiError::Unreachable), "{error:?}");
+        for expected in [SENT, TRIED] {
+            assert_eq!(requests.recv().await.unwrap(), expected);
+        }
+        assert!(requests.recv().await.is_none());
     }
 }
 
