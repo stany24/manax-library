@@ -9,11 +9,11 @@ pub enum IssueChapterAutomaticType {
     ImageTooSmall = 0,
 }
 
+/// 0 is retired (a poster that could not be opened): never reuse it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[repr(i32)]
 pub enum IssueSerieAutomaticType {
-    PosterCouldNotOpen = 0,
     PosterMissing = 1,
     PosterTooSmall = 2,
     MissingChapter = 3,
@@ -39,7 +39,6 @@ impl TryFrom<i32> for IssueSerieAutomaticType {
     /// The wire number; the unknown one is given back.
     fn try_from(number: i32) -> Result<Self, i32> {
         match number {
-            0 => Ok(Self::PosterCouldNotOpen),
             1 => Ok(Self::PosterMissing),
             2 => Ok(Self::PosterTooSmall),
             3 => Ok(Self::MissingChapter),
@@ -166,6 +165,7 @@ mod tests {
             IssueSerieAutomaticType::try_from(3),
             Ok(IssueSerieAutomaticType::MissingChapter)
         );
+        assert_eq!(IssueSerieAutomaticType::try_from(0), Err(0), "retired");
         assert_eq!(IssueSerieAutomaticType::try_from(6), Err(6));
         assert_eq!(
             IssueChapterAutomaticType::try_from(0),
