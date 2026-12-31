@@ -94,6 +94,18 @@ pub struct IssueSerieAutomaticDto {
     pub created_at: DateTime<Utc>,
     pub serie_id: i64,
     pub problem: IssueSerieAutomaticType,
+    /// The chapters a `MissingChapter` is about, in order; empty for another problem, or from an older server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_chapters: Vec<ChapterRangeDto>,
+}
+
+/// Numbers of chapters that follow each other, both ends included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterRangeDto {
+    pub first: u32,
+    pub last: u32,
 }
 
 /// A kind of problem users can report, seeded by the server.
@@ -134,6 +146,18 @@ mod tests {
         let issue: IssueSerieAutomaticDto = serde_json::from_str(json).unwrap();
         assert_eq!(issue.problem, IssueSerieAutomaticType::DescriptionTooLong);
         assert_eq!(issue.serie_id, 7);
+    }
+
+    #[test]
+    fn missing_chapters_are_ranges_left_out_when_there_are_none() {
+        let json = r#"{"createdAt":"2026-01-02T03:04:05Z","serieId":7,"problem":3}"#;
+        let mut issue: IssueSerieAutomaticDto = serde_json::from_str(json).unwrap();
+        assert!(issue.missing_chapters.is_empty());
+        assert!(!serde_json::to_string(&issue).unwrap().contains("missingChapters"));
+        issue.missing_chapters = vec![ChapterRangeDto { first: 7, last: 9 }];
+        let json = serde_json::to_value(&issue).unwrap();
+        assert_eq!(json["missingChapters"], serde_json::json!([{"first": 7, "last": 9}]));
+        assert_eq!(serde_json::from_value::<IssueSerieAutomaticDto>(json).unwrap(), issue);
     }
 
     #[test]
